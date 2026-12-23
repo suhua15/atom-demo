@@ -12,25 +12,11 @@ model Project {
   name             String
   currentVersionId String?     @map("current_version_id")
   createdAt        DateTime    @default(now()) @map("created_at")
-  messages         Message[]
   versions         Version[]
-  runs             Run[]
+  events           RunEvent[]
   deployment       Deployment?
 
   @@map("projects")
-}
-
-model Message {
-  id        String   @id @default(cuid())
-  projectId String   @map("project_id")
-  role      String
-  content   String
-  stepsJson String?  @map("steps_json")
-  createdAt DateTime @default(now()) @map("created_at")
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  @@index([projectId])
-  @@map("messages")
 }
 
 model Version {
@@ -51,20 +37,25 @@ model Version {
   @@map("versions")
 }
 
-model Run {
-  id        String   @id @default(cuid())
-  projectId String   @map("project_id")
-  status    String   @default("running")
-  prompt    String
-  stepsJson String   @default("[]") @map("steps_json")
-  error     String?
-  versionId String?  @map("version_id")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+/// 只追加的运行事件日志（对齐博客 AskSessionEvent）：用户/系统/模型消息、思考正文块、工具调用与结果、轮/步事件
+model RunEvent {
+  id              String   @id
+  projectId       String   @map("project_id")
+  seq             Int
+  time            DateTime
+  type            String
+  data            String
+  surfaceOp       Json?
+  sourceEventSeqs String?  @map("source_event_seqs")
+  ignorable       Boolean  @default(false)
+  turn            Int?
+  step            Int?
+  createdAt       DateTime @default(now()) @map("created_at")
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
-  @@index([projectId])
-  @@map("runs")
+  @@unique([projectId, seq])
+  @@index([projectId, turn, step])
+  @@map("run_events")
 }
 
 model Deployment {
