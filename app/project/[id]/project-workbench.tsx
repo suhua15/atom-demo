@@ -2,9 +2,80 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ArrowLeft, ArrowUp, ChevronDown, ChevronRight, ExternalLink, FileCode2, FileText, FolderClosed, FolderOpen, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import hljs from "highlight.js/lib/core";
+import typescript from "highlight.js/lib/languages/typescript";
+import cssLang from "highlight.js/lib/languages/css";
+import {
+  ArrowLeft,
+  ArrowUp,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ExternalLink,
+  FileCode2,
+  FileText,
+  FolderClosed,
+  FolderOpen,
+  LoaderCircle,
+  Pencil,
+  Sparkles,
+  XCircle,
+} from "lucide-react";
+import { normalizeSteps, type RunStep } from "@/lib/agent/steps";
 import styles from "./project-workbench.module.css";
+
+hljs.registerLanguage("typescript", typescript);
+hljs.registerLanguage("css", cssLang);
+
+function highlightToHtml(code: string, filePath: string): string {
+  const language = filePath.endsWith(".css") ? "css" : "typescript";
+  return hljs.highlight(code, { language, ignoreIllegals: true }).value;
+}
+
+/** 叠加式代码编辑器：透明 textarea 负责输入，底层 pre 实时渲染高亮。 */
+function CodeEditor({
+  value,
+  filePath,
+  onPreview,
+  onChange,
+}: {
+  value: string;
+  filePath: string;
+  onPreview: () => void;
+  onChange: (next: string) => void;
+}) {
+  const highlightRef = useRef<HTMLPreElement>(null);
+  const html = highlightToHtml(value, filePath);
+
+  return (
+    <div className={styles.editorWrap}>
+      <pre className={styles.editorHighlight} aria-hidden="true" ref={highlightRef}>
+        <code dangerouslySetInnerHTML={{ __html: `${html}\n` }} />
+      </pre>
+      <textarea
+        className={`${styles.codeEditor} ${styles.editorInput}`}
+        value={value}
+        spellCheck={false}
+        autoFocus
+        aria-label={`编辑 ${filePath}`}
+        onScroll={(event) => {
+          const pre = highlightRef.current;
+          if (!pre) return;
+          pre.scrollTop = event.currentTarget.scrollTop;
+          pre.scrollLeft = event.currentTarget.scrollLeft;
+        }}
+        onKeyDown={(event) => {
+          if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+            event.preventDefault();
+            onPreview();
+          }
+        }}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  );
+}
 
 interface WorkbenchMessage {
   id: string;
@@ -13,10 +84,18 @@ interface WorkbenchMessage {
   createdAt: string;
 }
 
+interface RunView {
+  id: string;
+  status: string;
+  steps: RunStep[];
+  error: string | null;
+}
+
 interface Props {
   project: { id: string; name: string };
-  version: { id: string; seq: number; name: string };
-  highlightedFiles: Record<string, string>;
+  version: { id: string; seq: number; name: string } | null;
+  files: Record<string, string>;
+  run: RunView | null;
   messages: WorkbenchMessage[];
 }
 
@@ -133,14 +212,135 @@ function FileTree({
   );
 }
 
-export function ProjectWorkbench({ project, version, highlightedFiles, messages }: Props) {
-  const previewUrl = `/preview/${version.id}`;
+export function ProjectWorkbench({ project, version, files, run: initialRun, messages }: Props) {
+  const previewUrl = version ? `/preview/${version.id}` : null;
   const router = useRouter();
   const [prompt, setPrompt] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
-  const filePaths = Object.keys(highlightedFiles).sort();
+  const [run, setRun] = useState<RunView | null>(initialRun);
+  const [draftFiles, setDraftFiles] = useState<Record<string, string> | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [draftHtml, setDraftHtml] = useState<string | null>(null);
+  const [previewingDraft, setPreviewingDraft] = useState(false);
+  const [draftErrors, setDraftErrors] = useState<string[]>([]);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const filePaths = Object.keys(files).sort();
+
+  function extractDraftErrors(data: unknown, fallback: string): string[] {
+    if (data && typeof data === "object") {
+      if ("errors" in data && Array.isArray(data.errors)) {
+        const list = data.errors.filter((item): item is string => typeof item === "string");
+        if (list.length > 0) return list;
+      }
+      if ("error" in data && typeof data.error === "string") return [data.error];
+    }
+    return [fallback];
+  }
+
+  function startEditing() {
+    if (!draftFiles) setDraftFiles({ ...files });
+    setEditing(true);
+    setPreviewingDraft(false);
+    setDraftErrors([]);
+  }
+
+  function discardDraft() {
+    setDraftFiles(null);
+    setDraftHtml(null);
+    setPreviewingDraft(false);
+    setEditing(false);
+    setDraftErrors([]);
+  }
+
+  async function previewDraft() {
+    if (!draftFiles) return;
+    setDraftErrors([]);
+    try {
+      const response = await fetch("/api/preview-draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ files: draftFiles }),
+      });
+      const data: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        setDraftErrors(extractDraftErrors(data, "预览失败：代码未通过校验"));
+        return;
+      }
+      if (data && typeof data === "object" && "html" in data && typeof data.html === "string") {
+        setDraftHtml(data.html);
+        setPreviewingDraft(true);
+        setSelectedFile(null);
+        setEditing(false);
+      } else {
+        setDraftErrors(["预览失败"]);
+      }
+    } catch {
+      setDraftErrors(["网络错误，无法预览"]);
+    }
+  }
+
+  async function saveDraft() {
+    if (!draftFiles || savingDraft) return;
+    setSavingDraft(true);
+    setDraftErrors([]);
+    try {
+      const response = await fetch(`/api/projects/${project.id}/versions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ files: draftFiles }),
+      });
+      const data: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        setDraftErrors(extractDraftErrors(data, "保存失败"));
+        return;
+      }
+      discardDraft();
+      router.refresh();
+    } catch {
+      setDraftErrors(["网络错误，保存失败"]);
+    } finally {
+      setSavingDraft(false);
+    }
+  }
+  const isRunning = run?.status === "running";
+
+  useEffect(() => {
+    setRun(initialRun);
+  }, [initialRun]);
+
+  useEffect(() => {
+    setSelectedFile(null);
+  }, [version?.id]);
+
+  useEffect(() => {
+    if (!run || run.status !== "running") return;
+    const runId = run.id;
+    let active = true;
+    const timer = setInterval(async () => {
+      try {
+        const response = await fetch(`/api/runs/${runId}`);
+        if (!response.ok) return;
+        const data: unknown = await response.json();
+        if (!active || !data || typeof data !== "object") return;
+        if (!("id" in data) || !("status" in data) || typeof data.status !== "string") return;
+        const steps = normalizeSteps("steps" in data ? data.steps : []);
+        const nextError = "error" in data && typeof data.error === "string" ? data.error : null;
+        setRun({ id: runId, status: data.status, steps, error: nextError });
+        if (data.status !== "running") {
+          clearInterval(timer);
+          router.refresh();
+        }
+      } catch {
+        // 轮询失败下一轮继续
+      }
+    }, 1000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [run?.id, run?.status, router]);
 
   async function send() {
     const trimmed = prompt.trim();
@@ -179,12 +379,14 @@ export function ProjectWorkbench({ project, version, highlightedFiles, messages 
             <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
           </Link>
           <span className={styles.projectName}>{project.name}</span>
-          <span className={styles.versionBadge}>v{version.seq}</span>
+          <span className={styles.versionBadge}>{version ? `v${version.seq}` : isRunning ? "生成中" : "未生成"}</span>
         </div>
-        <a href={previewUrl} target="_blank" rel="noreferrer" className={styles.openLink}>
-          新窗口打开预览
-          <ExternalLink size={14} strokeWidth={1.8} aria-hidden="true" />
-        </a>
+        {previewUrl && (
+          <a href={previewUrl} target="_blank" rel="noreferrer" className={styles.openLink}>
+            新窗口打开预览
+            <ExternalLink size={14} strokeWidth={1.8} aria-hidden="true" />
+          </a>
+        )}
       </header>
 
       <div className={styles.body}>
@@ -199,10 +401,39 @@ export function ProjectWorkbench({ project, version, highlightedFiles, messages 
                 <p className={styles.messageContent}>{message.content}</p>
               </div>
             ))}
-            <div className={styles.statusCard} role="status">
-              <Sparkles size={15} strokeWidth={1.8} aria-hidden="true" />
-              <span>已用内置模板生成 v{version.seq}，模型接入后这里会显示生成步骤。</span>
-            </div>
+            {run && run.steps.length > 0 && (
+              <div className={styles.stepsCard} role="status" aria-live="polite">
+                <div className={styles.stepsHead}>
+                  {isRunning ? (
+                    <LoaderCircle size={14} className={styles.spin} aria-hidden="true" />
+                  ) : (
+                    <Sparkles size={14} aria-hidden="true" />
+                  )}
+                  <span>{isRunning ? "正在生成…" : "本次生成步骤"}</span>
+                </div>
+                <ul className={styles.stepsList}>
+                  {run.steps.map((step, index) => (
+                    <li key={`${step.kind}-${index}`} className={styles.stepItem}>
+                      {step.status === "error" ? (
+                        <XCircle size={13} className={styles.stepErrorIcon} aria-hidden="true" />
+                      ) : (
+                        <CheckCircle2 size={13} className={styles.stepOkIcon} aria-hidden="true" />
+                      )}
+                      <div className={styles.stepBody}>
+                        <span className={styles.stepTitle}>{step.title}</span>
+                        {step.detail && <span className={styles.stepDetail}>{step.detail}</span>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {run && run.steps.length === 0 && isRunning && (
+              <div className={styles.statusCard} role="status">
+                <LoaderCircle size={15} className={styles.spin} aria-hidden="true" />
+                <span>正在理解需求并调用模型…</span>
+              </div>
+            )}
           </div>
           <div className={styles.composer}>
             <textarea
@@ -245,38 +476,161 @@ export function ProjectWorkbench({ project, version, highlightedFiles, messages 
             <span className={styles.filesCount}>{filePaths.length}</span>
           </div>
           <div className={styles.filesScroll}>
-            <FileTree paths={filePaths} selectedPath={selectedFile} onSelect={setSelectedFile} />
+            <FileTree
+              paths={filePaths}
+              selectedPath={selectedFile}
+              onSelect={(path) => {
+                setSelectedFile(path);
+                setPreviewingDraft(false);
+                setEditing(false);
+                setDraftErrors([]);
+              }}
+            />
           </div>
         </aside>
 
         <section className={styles.previewPane} aria-label={selectedFile ? "文件详情" : "预览"}>
-          {selectedFile ? (
+          {previewingDraft && draftHtml ? (
+            <>
+              <div className={styles.previewBar}>
+                <span className={styles.previewTitle}>预览 · 未保存的修改</span>
+                <div className={styles.editActions}>
+                  <button type="button" className={styles.secondaryButton} onClick={discardDraft}>
+                    放弃
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.primaryButton}
+                    disabled={savingDraft}
+                    onClick={() => void saveDraft()}
+                  >
+                    {savingDraft ? "保存中…" : "保存为版本"}
+                  </button>
+                </div>
+              </div>
+              {draftErrors.length > 0 && (
+                <ul className={styles.draftErrors} role="alert">
+                  {draftErrors.map((message) => (
+                    <li key={message}>{message}</li>
+                  ))}
+                </ul>
+              )}
+              <iframe
+                key="draft"
+                srcDoc={draftHtml}
+                title="草稿预览"
+                className={styles.iframe}
+                sandbox="allow-scripts allow-forms"
+              />
+            </>
+          ) : !version ? (
+            <div className={styles.emptyPreview}>
+              {isRunning ? (
+                <>
+                  <LoaderCircle size={20} className={styles.spin} aria-hidden="true" />
+                  <p>正在生成第一个版本，请稍候…</p>
+                </>
+              ) : (
+                <>
+                  <p>还没有可用版本。</p>
+                  <p className={styles.emptyPreviewHint}>
+                    {run?.error ?? "在下方向模型描述你的需求后重试。"}
+                  </p>
+                </>
+              )}
+            </div>
+          ) : selectedFile ? (
             <>
               <div className={styles.previewBar}>
                 <span className={styles.previewTitle}>
                   <FileCode2 size={14} strokeWidth={1.8} aria-hidden="true" />
                   {selectedFile}
+                  {draftFiles && draftFiles[selectedFile] !== files[selectedFile] ? "（已修改）" : ""}
                 </span>
-                <button type="button" className={styles.backToPreview} onClick={() => setSelectedFile(null)}>
-                  返回预览
-                </button>
+                <div className={styles.editActions}>
+                  {editing ? (
+                    <>
+                      <button
+                        type="button"
+                        className={styles.secondaryButton}
+                        onClick={() => {
+                          setEditing(false);
+                          setDraftErrors([]);
+                        }}
+                      >
+                        取消编辑
+                      </button>
+                      <button type="button" className={styles.primaryButton} onClick={() => void previewDraft()}>
+                        预览修改
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" className={styles.primaryButton} onClick={startEditing}>
+                        <Pencil size={12} aria-hidden="true" />
+                        编辑
+                      </button>
+                      <button type="button" className={styles.backToPreview} onClick={() => setSelectedFile(null)}>
+                        返回预览
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-              <div
-                className={styles.codeView}
-                tabIndex={0}
-                aria-label={`${selectedFile} 内容`}
-                dangerouslySetInnerHTML={{ __html: highlightedFiles[selectedFile] ?? "" }}
-              />
+              {draftErrors.length > 0 && (
+                <ul className={styles.draftErrors} role="alert">
+                  {draftErrors.map((message) => (
+                    <li key={message}>{message}</li>
+                  ))}
+                </ul>
+              )}
+              {editing && draftFiles ? (
+                <CodeEditor
+                  value={draftFiles[selectedFile] ?? ""}
+                  filePath={selectedFile}
+                  onPreview={() => void previewDraft()}
+                  onChange={(value) => {
+                    setDraftFiles((previous) => ({ ...(previous ?? files), [selectedFile]: value }));
+                  }}
+                />
+              ) : (
+                <div
+                  className={`${styles.codeView} ${styles.codeEditable}`}
+                  tabIndex={0}
+                  role="button"
+                  title="点击编辑代码"
+                  aria-label={`${selectedFile} 内容，点击编辑`}
+                  onClick={startEditing}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") startEditing();
+                  }}
+                >
+                  <pre className={styles.viewHighlight} aria-hidden="true">
+                    <code
+                      dangerouslySetInnerHTML={{
+                        __html: `${highlightToHtml(files[selectedFile] ?? "", selectedFile)}\n`,
+                      }}
+                    />
+                  </pre>
+                </div>
+              )}
             </>
           ) : (
             <>
               <div className={styles.previewBar}>
                 <span className={styles.previewTitle}>预览 · {version.name}</span>
-                <span className={styles.previewUrl}>{previewUrl}</span>
+                <div className={styles.editActions}>
+                  {draftFiles && (
+                    <button type="button" className={styles.secondaryButton} onClick={() => void previewDraft()}>
+                      预览未保存的修改
+                    </button>
+                  )}
+                  <span className={styles.previewUrl}>/preview/{version.id}</span>
+                </div>
               </div>
               <iframe
                 key={version.id}
-                src={previewUrl}
+                src={`/preview/${version.id}`}
                 title="应用预览"
                 className={styles.iframe}
                 sandbox="allow-scripts allow-forms"
