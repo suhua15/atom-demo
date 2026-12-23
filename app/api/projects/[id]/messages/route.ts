@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { loadTemplateFiles } from "@/lib/template";
-import { DEFAULT_ENTRY } from "@/lib/render-preview";
+import { scheduleRun } from "@/lib/agent/run";
 
 const MAX_PROMPT_CHARS = 4000;
 
@@ -29,40 +28,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   }
 
   const trimmed = content.trim();
-  const filesJson = JSON.stringify(loadTemplateFiles());
-  const current = project.currentVersionId
-    ? await prisma.version.findUnique({ where: { id: project.currentVersionId } })
-    : null;
-
-  const result = await prisma.$transaction(async (tx) => {
-    const latest = await tx.version.findFirst({
-      where: { projectId: id },
-      orderBy: { seq: "desc" },
-      select: { seq: true },
-    });
-    const seq = (latest?.seq ?? 0) + 1;
-
-    await tx.message.create({
-      data: { projectId: id, role: "user", content: trimmed },
-    });
-    const version = await tx.version.create({
-      data: {
-        projectId: id,
-        seq,
-        parentVersionId: current?.id ?? null,
-        name: `第 ${seq} 版`,
-        prompt: trimmed,
-        filesJson,
-        entry: DEFAULT_ENTRY,
-        scaffoldVer: 1,
-      },
-    });
-    await tx.project.update({
-      where: { id },
-      data: { currentVersionId: version.id },
-    });
-    return { versionId: version.id, seq };
+  const { runId } = await prisma.$transaction(async (tx) => {
+    await tx.message.create({ data: { projectId: id, role: "user", content: trimmed } });
+    const run = await tx.run.create({ data: { projectId: id, prompt: trimmed } });
+    return { runId: run.id };
   });
 
-  return NextResponse.json(result, { status: 201 });
+  scheduleRun(runId);
+
+  return NextResponse.json({ runId }, { status: 201 });
 }
