@@ -20,6 +20,8 @@ import {
   FolderClosed,
   FolderOpen,
   Copy,
+  Globe,
+  Rocket,
   LoaderCircle,
   Pencil,
   Sparkles,
@@ -272,6 +274,13 @@ interface VersionSummary {
   createdAt: string;
 }
 
+interface DeploymentView {
+  slug: string;
+  status: string;
+  liveVersionId: string | null;
+  liveSeq: number | null;
+}
+
 interface Props {
   project: { id: string; name: string };
   version: { id: string; seq: number; name: string } | null;
@@ -279,6 +288,7 @@ interface Props {
   viewingHistorical: boolean;
   versions: VersionSummary[];
   files: Record<string, string>;
+  deployment: DeploymentView | null;
   run: RunView | null;
   turns: TurnView[];
 }
@@ -403,6 +413,7 @@ export function ProjectWorkbench({
   viewingHistorical,
   versions,
   files,
+  deployment,
   run: initialRun,
   turns,
 }: Props) {
@@ -422,6 +433,11 @@ export function ProjectWorkbench({
   const [versionPanelOpen, setVersionPanelOpen] = useState(false);
   const [switchingVersion, setSwitchingVersion] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [publishPanelOpen, setPublishPanelOpen] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [unpublishing, setUnpublishing] = useState(false);
+  const [publishError, setPublishError] = useState("");
+  const [copiedPublicLink, setCopiedPublicLink] = useState(false);
   const [followingBottom, setFollowingBottom] = useState(true);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
@@ -458,6 +474,71 @@ export function ProjectWorkbench({
       setError("网络错误，切换版本失败");
     } finally {
       setSwitchingVersion(false);
+    }
+  }
+
+  const isLive = deployment?.status === "live";
+  const isOutdatedLive = isLive && deployment?.liveSeq != null && deployment.liveSeq !== currentVersionSeq;
+
+  async function publishVersion(versionId?: string) {
+    if (publishing) return;
+    setPublishing(true);
+    setPublishError("");
+    try {
+      const response = await fetch(`/api/projects/${project.id}/publish`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(versionId ? { versionId } : {}),
+      });
+      const data: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        setPublishError(
+          data && typeof data === "object" && "error" in data && typeof data.error === "string"
+            ? data.error
+            : "发布失败，请重试",
+        );
+        return;
+      }
+      router.refresh();
+    } catch {
+      setPublishError("网络错误，发布失败");
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  async function unpublishSite() {
+    if (unpublishing) return;
+    setUnpublishing(true);
+    setPublishError("");
+    try {
+      const response = await fetch(`/api/projects/${project.id}/unpublish`, { method: "POST" });
+      const data: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        setPublishError(
+          data && typeof data === "object" && "error" in data && typeof data.error === "string"
+            ? data.error
+            : "下线失败，请重试",
+        );
+        return;
+      }
+      router.refresh();
+    } catch {
+      setPublishError("网络错误，下线失败");
+    } finally {
+      setUnpublishing(false);
+    }
+  }
+
+  async function copyPublicLink() {
+    if (!deployment) return;
+    try {
+      const url = `${window.location.origin}/p/${deployment.slug}`;
+      await navigator.clipboard.writeText(url);
+      setCopiedPublicLink(true);
+      window.setTimeout(() => setCopiedPublicLink(false), 2000);
+    } catch {
+      // 复制失败不影响手动复制
     }
   }
 
@@ -673,8 +754,9 @@ export function ProjectWorkbench({
                       ? versions.find((candidate) => candidate.id === item.parentVersionId)
                       : null;
                     const isCurrent = item.id === version?.id;
+                    const isLiveVersion = isLive && item.id === deployment?.liveVersionId;
                     return (
-                      <li key={item.id}>
+                      <li key={item.id} className={styles.versionItemRow}>
                         <button
                           type="button"
                           className={`${styles.versionItem} ${isCurrent ? styles.versionItemActive : ""}`}
@@ -691,12 +773,23 @@ export function ProjectWorkbench({
                             <strong>v{item.seq}</strong>
                             <span>{item.name}</span>
                             {item.seq === currentVersionSeq && <em>当前</em>}
+                            {isLiveVersion && <em className={styles.versionLiveBadge}>线上</em>}
                           </span>
                           <span className={styles.versionItemMeta}>
                             {parent ? `基于 v${parent.seq} · ` : ""}
                             {new Date(item.createdAt).toLocaleString("zh-CN", { hour12: false })}
                           </span>
                         </button>
+                        {!isLiveVersion && (
+                          <button
+                            type="button"
+                            className={styles.versionPublishAction}
+                            disabled={publishing}
+                            onClick={() => void publishVersion(item.id)}
+                          >
+                            {isLive ? "设为线上" : "发布"}
+                          </button>
+                        )}
                       </li>
                     );
                   })}
@@ -705,12 +798,127 @@ export function ProjectWorkbench({
             )}
           </div>
         </div>
-        {previewUrl && (
-          <a href={previewUrl} target="_blank" rel="noreferrer" className={styles.openLink}>
-            新窗口打开预览
-            <ExternalLink size={14} strokeWidth={1.8} aria-hidden="true" />
-          </a>
-        )}
+        <div className={styles.topbarRight}>
+          {previewUrl && (
+            <a href={previewUrl} target="_blank" rel="noreferrer" className={styles.openLink}>
+              新窗口打开预览
+              <ExternalLink size={14} strokeWidth={1.8} aria-hidden="true" />
+            </a>
+          )}
+          <div className={styles.publishWrap}>
+            <button
+              type="button"
+              className={`${styles.publishButton} ${isLive ? styles.publishButtonLive : ""}`}
+              aria-haspopup="dialog"
+              aria-expanded={publishPanelOpen}
+              onClick={() => {
+                setPublishPanelOpen((open) => !open);
+                setPublishError("");
+              }}
+            >
+              {isLive ? (
+                <>
+                  <Globe size={13} strokeWidth={1.9} aria-hidden="true" />
+                  已发布 v{deployment?.liveSeq ?? "-"}
+                </>
+              ) : (
+                <>
+                  <Rocket size={13} strokeWidth={1.9} aria-hidden="true" />
+                  发布
+                </>
+              )}
+              <ChevronDown size={12} aria-hidden="true" />
+            </button>
+            {publishPanelOpen && (
+              <div className={styles.publishPanel} role="dialog" aria-label="发布与公开访问">
+                <div className={styles.publishPanelHead}>发布与公开访问</div>
+                {publishError && <p className={styles.publishError}>{publishError}</p>}
+                {isLive && deployment ? (
+                  <>
+                    <div className={styles.publishStatusRow}>
+                      <span>线上版本</span>
+                      <strong>v{deployment.liveSeq ?? "-"}</strong>
+                      {isOutdatedLive ? (
+                        <span className={styles.publishLag}>落后于当前版本 v{currentVersionSeq}</span>
+                      ) : (
+                        <span className={styles.publishSynced}>与当前版本一致</span>
+                      )}
+                    </div>
+                    <div className={styles.publishLinkRow}>
+                      <a
+                        href={`/p/${deployment.slug}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={styles.publicLink}
+                      >
+                        <Globe size={13} strokeWidth={1.8} aria-hidden="true" />
+                        <span>/p/{deployment.slug}</span>
+                      </a>
+                      <button
+                        type="button"
+                        className={styles.secondaryButton}
+                        onClick={() => void copyPublicLink()}
+                      >
+                        {copiedPublicLink ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                        {copiedPublicLink ? "已复制" : "复制链接"}
+                      </button>
+                    </div>
+                    <div className={styles.publishActions}>
+                      <button
+                        type="button"
+                        className={styles.primaryButton}
+                        disabled={currentVersionSeq == null || !isOutdatedLive || publishing}
+                        onClick={() => void publishVersion()}
+                      >
+                        {publishing ? "发布中…" : `更新到当前版本 v${currentVersionSeq ?? "-"}`}
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.dangerButton}
+                        disabled={unpublishing}
+                        onClick={() => void unpublishSite()}
+                      >
+                        {unpublishing ? "下线中…" : "下线"}
+                      </button>
+                    </div>
+                  </>
+                ) : deployment ? (
+                  <>
+                    <p className={styles.publishHint}>
+                      公开页面已下线（/p/{deployment.slug}）。重新发布会复用同一链接。
+                    </p>
+                    <div className={styles.publishActions}>
+                      <button
+                        type="button"
+                        className={styles.primaryButton}
+                        disabled={currentVersionSeq == null || publishing}
+                        onClick={() => void publishVersion()}
+                      >
+                        {publishing ? "发布中…" : `重新发布当前版本 v${currentVersionSeq ?? "-"}`}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className={styles.publishHint}>
+                      发布后会生成一个公开访问链接，线上版本不会随继续生成自动更新，需要手动更新。
+                    </p>
+                    <div className={styles.publishActions}>
+                      <button
+                        type="button"
+                        className={styles.primaryButton}
+                        disabled={currentVersionSeq == null || publishing}
+                        onClick={() => void publishVersion()}
+                      >
+                        {publishing ? "发布中…" : `发布当前版本 v${currentVersionSeq ?? "-"}`}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       </header>
 
       {viewingHistorical && version && (

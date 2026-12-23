@@ -1139,3 +1139,197 @@ button.treeRow:hover {
 .markdownCompact ol {
   margin: 0 0 6px;
 }
+
+.topbarRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.publishWrap {
+  position: relative;
+}
+
+.publishButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.publishButton:hover {
+  background: var(--surface-muted);
+}
+
+.publishButtonLive {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--accent-contrast);
+}
+
+.publishButtonLive:hover {
+  background: #33332f;
+}
+
+.publishPanel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 320px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-float);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.publishPanelHead {
+  font-size: 11.5px;
+  color: var(--ink-faint);
+}
+
+.publishHint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+.publishError {
+  margin: 0;
+  font-size: 12px;
+  color: var(--danger);
+}
+
+.publishStatusRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.publishStatusRow strong {
+  color: var(--ink);
+}
+
+.publishLag {
+  margin-left: auto;
+  color: #8a5a00;
+  font-size: 11.5px;
+}
+
+.publishSynced {
+  margin-left: auto;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+}
+
+.publishLinkRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.publicLink {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-muted);
+  color: var(--ink);
+  font-size: 12px;
+  text-decoration: none;
+  overflow: hidden;
+}
+
+.publicLink span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.publicLink:hover {
+  border-color: var(--border-strong);
+}
+
+.publishActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dangerButton {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid #f0d4d0;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--danger);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.dangerButton:hover:not(:disabled) {
+  background: #fdf2f0;
+}
+
+.dangerButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.versionItemRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.versionItemRow .versionItem {
+  flex: 1;
+  min-width: 0;
+}
+
+.versionPublishAction {
+  flex-shrink: 0;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.versionPublishAction:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+.versionItemHead em + em {
+  margin-left: 0;
+}
+
+.versionLiveBadge {
+  background: #1f7a4d !important;
+  color: #ffffff !important;
+}

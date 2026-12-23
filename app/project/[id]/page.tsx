@@ -29,7 +29,7 @@ export default async function ProjectPage({
 
   const project = await prisma.project.findUnique({
     where: { id },
-    include: { versions: { orderBy: { seq: "desc" } } },
+    include: { versions: { orderBy: { seq: "desc" } }, deployment: true },
   });
   if (!project) notFound();
 
@@ -76,6 +76,15 @@ export default async function ProjectPage({
       error: outcome.error,
     };
   });
+  const deployment = project.deployment
+    ? {
+        slug: project.deployment.slug,
+        status: project.deployment.status,
+        liveVersionId: project.deployment.liveVersionId,
+        liveSeq:
+          project.versions.find((item) => item.id === project.deployment?.liveVersionId)?.seq ?? null,
+      }
+    : null;
   const latestView = turnViews.length > 0 ? turnViews[turnViews.length - 1] : null;
   const run = latestView
     ? { turn: latestView.turn, status: latestView.status, steps: latestView.steps, error: latestView.error }
@@ -99,6 +108,7 @@ export default async function ProjectPage({
         createdAt: item.createdAt.toISOString(),
       }))}
       files={files}
+      deployment={deployment}
       run={run}
       turns={turnViews}
     />
