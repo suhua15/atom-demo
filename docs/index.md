@@ -9,28 +9,33 @@ Atoms 复刻 Demo：**深度赋能**（Atoms 平台团队）笔试项目——�
 | 文档 | 内容 |
 |---|---|
 | [项目架构](./项目架构.md) | 产品范围、生成物形态、代码契约、数据模型、路由与部署方案、风险 |
-| 本文档 | 当前进度、本地预览、后续步骤、参考资料 |
+| [里程碑](./里程碑.md) | M1–M5 交付顺序、每个里程碑的范围与独立验收标准、agent 复用来源 |
+| 本文档 | 当前进度、本地预览、参考资料 |
 
 ## 当前进度
 
-仅完成**预览脚手架**，平台应用尚未创建。
+已完成 M1（项目/版本/预览闭环：Prisma + SQLite、首页项目栏、`/project/[id]` 工作台、`/preview/[versionId]`）；下一步 M2 接入 Agent 生成（见 [里程碑](./里程碑.md)）。
 
 ```
 atom-demo/
+  app/                          # Next.js App Router：首页工作台 UI（home-workbench.tsx）
   docs/
-    index.md                      # 本文档
-    项目架构.md                    # 方案与架构细节
-  example/src/                    # 示例业务代码（多文件 TSX + CSS Modules + barrel）
+    index.md                    # 本文档
+    项目架构.md                  # 方案与架构细节
+    里程碑.md                    # M1–M5 交付与验收
+  example/src/                  # 示例业务代码（多文件 TSX + CSS Modules + barrel）
   scaffold/
-    index.html                    # 固定脚手架（importmap + Babel + 内联加载器 + 错误层）
-    build-preview.mjs             # 注入 example/src 生成 preview.html；导出 buildPreview()
-    dev.mjs                       # 本地预览服务：监听重建 + 150ms 防抖 + SSE 刷新 + 占端口强杀
-    preview.html                  # 生成物（勿手改）
-    vendor/babel.min.js           # Babel Standalone 7.26.4（自托管）
+    index.html                  # 固定脚手架（importmap + Babel + 内联加载器 + 错误层）
+    build-preview.mjs           # 注入 example/src 生成 preview.html；导出 buildPreview()
+    dev.mjs                     # 本地预览服务：监听重建 + 150ms 防抖 + SSE 刷新 + 占端口强杀
+    preview.html                # 生成物（勿手改）
+    vendor/babel.min.js         # Babel Standalone 7.26.4（自托管）
 ```
 
 已完成并验证：
 
+- 首页工作台 UI：`pnpm typecheck`、`pnpm build` 通过；输入/发送/示例填充/底部面板交互已实测。
+- M1：提交需求创建项目与模板版本，跳转工作台；iframe 加载 `/preview/{versionId}` 可交互；左侧项目栏列出项目；`/preview` 与 `/project` 非法 id 返回 404。
 - `scaffold/index.html`：`__FILES__`/`__ENTRY__` 占位、Babel 编译、相对 import 递归转 Blob URL、`.tsx/.ts/.css/.module.css`、循环依赖检测、错误层 + `postMessage`（`error`/`ready`）。
 - headless Chromium 实测：多文件渲染、barrel 重导出、`import type` 擦除、CSS Modules 与普通 CSS 生效、按钮计数交互、缺失模块错误层、无 console 错误。
 - `dev.mjs`：改 `example/src/**` 触发防抖重建 + SSE 刷新；端口占用自动 SIGKILL 后启动。
@@ -51,13 +56,7 @@ node dev.mjs        # http://127.0.0.1:4173/preview.html（改 example/src 自�
 
 ## 后续步骤
 
-1. **初始化平台项目**（Next.js App Router + TypeScript + Prisma + SQLite 放根目录；`scaffold/` 复制到 `public/scaffold/` 或由路由读取，注意 `./vendor/babel.min.js` 相对路径）。
-2. **数据层**：按架构文档 §4 建表/迁移；匿名 cookie session；项目按 session 过滤。
-3. **生成链路**：OpenAI 兼容 LLM 输出 `files` JSON；服务端校验契约；失败重试一次；不可用时降级内置示例模板并标注；步骤与版本落库。
-4. **预览与版本控制**：`/preview/{versionId}`、Versions 列表（父版本/current/live 标记）、历史预览、基于此版本继续、发布指定版本。
-5. **发布**：slug 生成、Publish/Update/Unpublish、线上只读、无痕验证。
-6. **部署**：`/srv/atoms-demo`、PM2 `atoms-demo`、端口 3001、Nginx + certbot `demo.example.com`、环境变量、备份。
-7. **收尾**：错误/空/加载态与重试；README（Non-goals、演示路径、验证步骤）；自托管 React ESM；清理测试数据与临时文件。
+见 [里程碑](./里程碑.md)：M1 项目/版本/预览闭环 → M2 接入 Agent 生成 → M3 对话迭代与版本控制 → M4 发布与公开访问 → M5 部署上线与收尾。
 
 ## 参考资料
 

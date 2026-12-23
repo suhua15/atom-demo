@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -14,6 +16,11 @@ import {
   Plus,
 } from "lucide-react";
 import styles from "./home-workbench.module.css";
+
+interface ProjectSummary {
+  id: string;
+  name: string;
+}
 
 const DOCK_TABS = [
   { label: "发现", icon: Compass },
@@ -91,8 +98,37 @@ export function HomeWorkbench() {
   const [tab, setTab] = useState<(typeof DOCK_TABS)[number]["label"]>("发现");
   const [panelOpen, setPanelOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const modeRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/projects")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: unknown) => {
+        if (cancelled || !data || typeof data !== "object" || !("projects" in data)) return;
+        const list = data.projects;
+        if (Array.isArray(list)) {
+          const valid = list.filter(
+            (item): item is ProjectSummary =>
+              typeof item === "object" &&
+              item !== null &&
+              "id" in item &&
+              typeof item.id === "string" &&
+              "name" in item &&
+              typeof item.name === "string",
+          );
+          setProjects(valid);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -117,15 +153,72 @@ export function HomeWorkbench() {
     };
   }, [modeOpen]);
 
-  const canSubmit = prompt.trim().length > 0;
+  const canSubmit = prompt.trim().length > 0 && !submitting;
 
-  function submit() {
+  async function submit() {
     if (!canSubmit) return;
-    setNotice("已收到需求。生成链路尚未接入，接入后将创建项目并进入工作台。");
+    setSubmitting(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt }),
+      });
+      const data: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message =
+          data && typeof data === "object" && "error" in data && typeof data.error === "string"
+            ? data.error
+            : "创建项目失败，请重试";
+        setNotice(message);
+        return;
+      }
+      if (data && typeof data === "object" && "projectId" in data && typeof data.projectId === "string") {
+        router.push(`/project/${data.projectId}`);
+        return;
+      }
+      setNotice("创建项目失败，请重试");
+    } catch {
+      setNotice("网络错误，无法创建项目");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
     <div className={styles.page}>
+      <aside className={styles.sidebar} aria-label="项目导航">
+        <Link href="/" className={styles.brand}>
+          <span className={styles.brandMark} aria-hidden="true" />
+          Atoms
+        </Link>
+        <nav className={styles.sideNav} aria-label="主导航">
+          <Link href="/" className={styles.sideNavItem} aria-current="page">
+            <Compass size={15} strokeWidth={1.8} aria-hidden="true" />
+            首页
+          </Link>
+        </nav>
+        <div className={styles.sideSection}>
+          <span className={styles.sideSectionLabel}>项目</span>
+          {projects.length === 0 ? (
+            <p className={styles.sideEmpty}>还没有项目。发送一条需求即可创建第一个项目。</p>
+          ) : (
+            <ul className={styles.projectList}>
+              {projects.map((project) => (
+                <li key={project.id}>
+                  <Link href={`/project/${project.id}`} className={styles.projectItem}>
+                    <FolderClosed size={15} strokeWidth={1.8} aria-hidden="true" />
+                    <span>{project.name}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </aside>
+
+      <div className={styles.mainColumn}>
       <main className={styles.main}>
         <section className={styles.hero}>
           <SceneIllustration />
@@ -240,6 +333,7 @@ export function HomeWorkbench() {
           </p>
         </section>
       </main>
+      </div>
 
       {panelOpen && (
         <section className={styles.dockPanel} aria-label={`${tab}内容`}>

@@ -1,0 +1,63 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Project {
+  id               String      @id @default(cuid())
+  name             String
+  currentVersionId String?     @map("current_version_id")
+  createdAt        DateTime    @default(now()) @map("created_at")
+  messages         Message[]
+  versions         Version[]
+  deployment       Deployment?
+
+  @@map("projects")
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  projectId String   @map("project_id")
+  role      String
+  content   String
+  stepsJson String?  @map("steps_json")
+  createdAt DateTime @default(now()) @map("created_at")
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("messages")
+}
+
+model Version {
+  id              String   @id @default(cuid())
+  projectId       String   @map("project_id")
+  seq             Int
+  parentVersionId String?  @map("parent_version_id")
+  name            String
+  prompt          String
+  filesJson       String   @map("files_json")
+  entry           String   @default("src/main.tsx")
+  scaffoldVer     Int      @default(1) @map("scaffold_ver")
+  createdAt       DateTime @default(now()) @map("created_at")
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, seq])
+  @@index([projectId])
+  @@map("versions")
+}
+
+model Deployment {
+  id            String   @id @default(cuid())
+  projectId     String   @unique @map("project_id")
+  slug          String   @unique
+  liveVersionId String?  @map("live_version_id")
+  status        String   @default("unpublished")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("deployments")
+}

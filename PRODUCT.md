@@ -24,13 +24,13 @@ Next.js App Router + TypeScript + Prisma + SQLite（沿用 `docs/项目架构.md
 
 ## Operating Context
 
-无注册：首次访问下发匿名会话 cookie，项目按会话隔离；单工作区；核心流程 Home → 工作台 → 预览 → 版本 → 发布。
+无注册、单用户：不区分访客，所有项目共享；首页左侧列出全部项目，点击进入工作台；单工作区；核心流程 Home → 工作台 → 预览 → 版本 → 发布。
 
 ## Capabilities and Constraints
 
 - P0：生成项目、活动步骤落库、版本保存与预览、对话迭代、Publish/Update/Unpublish、SQLite 持久化。
 - P1：版本控制（不可变版本、父版本分支、历史版本预览与发布）。
-- 约束：匿名会话；2 核 2G 部署环境；模型不可用时降级模板。
+- 约束：单用户无隔离；2 核 2G 部署环境；模型不可用时降级模板。
 - 当前阶段：仅首页工作台 UI（本文件描述整体产品，视觉见 DESIGN.md）。
 
 ## Brand Commitments
