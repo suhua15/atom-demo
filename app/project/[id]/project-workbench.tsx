@@ -442,6 +442,8 @@ export function ProjectWorkbench({
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const stickToBottomRef = useRef(true);
+  const versionWrapRef = useRef<HTMLDivElement>(null);
+  const publishWrapRef = useRef<HTMLDivElement>(null);
   const FOLLOW_THRESHOLD_PX = 80;
   const filePaths = Object.keys(files).sort();
 
@@ -654,6 +656,39 @@ export function ProjectWorkbench({
   }, [version?.id]);
 
   useEffect(() => {
+    if (!versionPanelOpen && !publishPanelOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (versionPanelOpen && versionWrapRef.current && !versionWrapRef.current.contains(target)) {
+        setVersionPanelOpen(false);
+      }
+      if (publishPanelOpen && publishWrapRef.current && !publishWrapRef.current.contains(target)) {
+        setPublishPanelOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setVersionPanelOpen(false);
+        setPublishPanelOpen(false);
+      }
+    }
+    // 预览区是跨文档 iframe，点击不会冒泡到主文档，只能在窗口失焦时收起
+    function handleWindowBlur() {
+      setVersionPanelOpen(false);
+      setPublishPanelOpen(false);
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("blur", handleWindowBlur);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("blur", handleWindowBlur);
+    };
+  }, [versionPanelOpen, publishPanelOpen]);
+
+  useEffect(() => {
     if (!run || run.status !== "running") return;
     const turn = run.turn;
     let active = true;
@@ -733,7 +768,7 @@ export function ProjectWorkbench({
             <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
           </Link>
           <span className={styles.projectName}>{project.name}</span>
-          <div className={styles.versionWrap}>
+          <div className={styles.versionWrap} ref={versionWrapRef}>
             <button
               type="button"
               className={styles.versionBadge}
@@ -805,7 +840,7 @@ export function ProjectWorkbench({
               <ExternalLink size={14} strokeWidth={1.8} aria-hidden="true" />
             </a>
           )}
-          <div className={styles.publishWrap}>
+          <div className={styles.publishWrap} ref={publishWrapRef}>
             <button
               type="button"
               className={`${styles.publishButton} ${isLive ? styles.publishButtonLive : ""}`}
