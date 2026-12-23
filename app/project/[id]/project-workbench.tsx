@@ -439,13 +439,16 @@ export function ProjectWorkbench({
   const [publishError, setPublishError] = useState("");
   const [copiedPublicLink, setCopiedPublicLink] = useState(false);
   const [followingBottom, setFollowingBottom] = useState(true);
+  const [liveFiles, setLiveFiles] = useState<Record<string, string> | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const stickToBottomRef = useRef(true);
   const versionWrapRef = useRef<HTMLDivElement>(null);
   const publishWrapRef = useRef<HTMLDivElement>(null);
   const FOLLOW_THRESHOLD_PX = 80;
-  const filePaths = Object.keys(files).sort();
+  const isRunning = run?.status === "running";
+  const displayFiles = isRunning && liveFiles ? liveFiles : files;
+  const filePaths = Object.keys(displayFiles).sort();
 
   async function switchCurrentVersion(versionId: string, continueFrom: boolean) {
     if (switchingVersion) return;
@@ -556,6 +559,7 @@ export function ProjectWorkbench({
   }
 
   function startEditing() {
+    if (isRunning) return;
     if (!draftFiles) setDraftFiles({ ...files });
     setEditing(true);
     setPreviewingDraft(false);
@@ -620,8 +624,6 @@ export function ProjectWorkbench({
       setSavingDraft(false);
     }
   }
-  const isRunning = run?.status === "running";
-
   useEffect(() => {
     setRun(initialRun);
   }, [initialRun]);
@@ -654,6 +656,10 @@ export function ProjectWorkbench({
   useEffect(() => {
     setSelectedFile(null);
   }, [version?.id]);
+
+  useEffect(() => {
+    if (selectedFile && displayFiles[selectedFile] === undefined) setSelectedFile(null);
+  }, [displayFiles, selectedFile]);
 
   useEffect(() => {
     if (!versionPanelOpen && !publishPanelOpen) return;
@@ -701,8 +707,15 @@ export function ProjectWorkbench({
         if (!("status" in data) || typeof data.status !== "string") return;
         const steps = normalizeSteps("steps" in data ? data.steps : []);
         const nextError = "error" in data && typeof data.error === "string" ? data.error : null;
+        if ("files" in data && data.files && typeof data.files === "object" && !Array.isArray(data.files)) {
+          const nextFiles = Object.fromEntries(
+            Object.entries(data.files).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+          );
+          setLiveFiles(nextFiles);
+        }
         setRun({ turn, status: data.status, steps, error: nextError });
         if (data.status !== "running") {
+          setLiveFiles(null);
           clearInterval(timer);
           router.refresh();
         }
@@ -1091,6 +1104,7 @@ export function ProjectWorkbench({
         <aside className={styles.filesPane} aria-label="文件">
           <div className={styles.filesHead}>
             <span>文件</span>
+            {isRunning && liveFiles && <span className={styles.filesLive}>实时</span>}
             <span className={styles.filesCount}>{filePaths.length}</span>
           </div>
           <div className={styles.filesScroll}>
@@ -1141,7 +1155,7 @@ export function ProjectWorkbench({
                 sandbox="allow-scripts allow-forms"
               />
             </>
-          ) : !version ? (
+          ) : !version && !selectedFile ? (
             <div className={styles.emptyPreview}>
               {isRunning ? (
                 <>
@@ -1163,7 +1177,7 @@ export function ProjectWorkbench({
                 <span className={styles.previewTitle}>
                   <FileCode2 size={14} strokeWidth={1.8} aria-hidden="true" />
                   {selectedFile}
-                  {draftFiles && draftFiles[selectedFile] !== files[selectedFile] ? "（已修改）" : ""}
+                  {draftFiles && draftFiles[selectedFile] !== displayFiles[selectedFile] ? "（已修改）" : ""}
                 </span>
                 <div className={styles.editActions}>
                   {editing ? (
@@ -1184,7 +1198,7 @@ export function ProjectWorkbench({
                     </>
                   ) : (
                     <>
-                      {!viewingHistorical && (
+                      {!viewingHistorical && !isRunning && (
                         <button type="button" className={styles.primaryButton} onClick={startEditing}>
                           <Pencil size={12} aria-hidden="true" />
                           编辑
@@ -1204,7 +1218,7 @@ export function ProjectWorkbench({
                   ))}
                 </ul>
               )}
-              {editing && draftFiles ? (
+              {editing && draftFiles && !isRunning ? (
                 <CodeEditor
                   value={draftFiles[selectedFile] ?? ""}
                   filePath={selectedFile}
@@ -1215,27 +1229,31 @@ export function ProjectWorkbench({
                 />
               ) : (
                 <div
-                  className={`${styles.codeView} ${styles.codeEditable}`}
-                  tabIndex={0}
-                  role="button"
-                  title="点击编辑代码"
-                  aria-label={`${selectedFile} 内容，点击编辑`}
-                  onClick={startEditing}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") startEditing();
-                  }}
+                  className={`${styles.codeView} ${isRunning ? "" : styles.codeEditable}`}
+                  tabIndex={isRunning ? -1 : 0}
+                  role={isRunning ? undefined : "button"}
+                  title={isRunning ? "生成中，实时只读" : "点击编辑代码"}
+                  aria-label={isRunning ? `${selectedFile} 内容，生成中只读` : `${selectedFile} 内容，点击编辑`}
+                  onClick={isRunning ? undefined : startEditing}
+                  onKeyDown={
+                    isRunning
+                      ? undefined
+                      : (event) => {
+                          if (event.key === "Enter") startEditing();
+                        }
+                  }
                 >
                   <pre className={styles.viewHighlight} aria-hidden="true">
                     <code
                       dangerouslySetInnerHTML={{
-                        __html: `${highlightToHtml(files[selectedFile] ?? "", selectedFile)}\n`,
+                        __html: `${highlightToHtml(displayFiles[selectedFile] ?? "", selectedFile)}\n`,
                       }}
                     />
                   </pre>
                 </div>
               )}
             </>
-          ) : (
+          ) : version ? (
             <>
               <div className={styles.previewBar}>
                 <span className={styles.previewTitle}>预览 · {version.name}</span>
@@ -1256,7 +1274,7 @@ export function ProjectWorkbench({
                 sandbox="allow-scripts allow-forms"
               />
             </>
-          )}
+          ) : null}
         </section>
       </div>
     </div>

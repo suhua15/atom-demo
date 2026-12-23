@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getLiveSteps, turnKey } from "@/lib/agent/live";
+import { getLiveFiles, getLiveSteps, turnKey } from "@/lib/agent/live";
 import { deriveTurnOutcome, projectTurnSteps, type ProjectedEventRow } from "@/lib/agent/projection";
 
 function parseEventRows(rows: { type: string; turn: number | null; time: Date; data: string }[]): ProjectedEventRow[] {
@@ -39,5 +39,12 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       ? (getLiveSteps(turnKey(id, turn)) ?? projectTurnSteps(events, turn))
       : projectTurnSteps(events, turn);
 
-  return NextResponse.json({ turn, status: outcome.status, error: outcome.error, steps });
+  const liveFiles = outcome.status === "running" ? getLiveFiles(turnKey(id, turn)) : undefined;
+  return NextResponse.json({
+    turn,
+    status: outcome.status,
+    error: outcome.error,
+    steps,
+    ...(liveFiles ? { files: liveFiles } : {}),
+  });
 }

@@ -1333,3 +1333,22 @@ button.treeRow:hover {
   background: #1f7a4d !important;
   color: #ffffff !important;
 }
+
+.filesLive {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: #e8f5ee;
+  color: #1f7a4d;
+  font-size: 10.5px;
+}
+
+.filesLive::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: #1f7a4d;
+}

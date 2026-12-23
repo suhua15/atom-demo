@@ -75,6 +75,7 @@ export class AtomDriver implements AgentLoopDriver {
   private readonly fingerprints = new Map<string, number>();
   private readonly channel: AgentModelChannel;
   private readonly onSteps: (steps: RunStep[]) => void;
+  private readonly onFiles: ((files: Record<string, string>) => void) | null;
   private readonly projectId: string;
   private readonly turn: number;
   private readonly provider = "deepseek";
@@ -104,12 +105,14 @@ export class AtomDriver implements AgentLoopDriver {
   constructor(options: {
     channel: AgentModelChannel;
     onSteps: (steps: RunStep[]) => void;
+    onFiles?: (files: Record<string, string>) => void;
     projectId: string;
     turn: number;
     initialFiles?: Record<string, string> | null;
   }) {
     this.channel = options.channel;
     this.onSteps = options.onSteps;
+    this.onFiles = options.onFiles ?? null;
     this.projectId = options.projectId;
     this.turn = options.turn;
     this.toolContext = { files: { ...(options.initialFiles ?? {}) }, summary: null, finished: false };
@@ -437,11 +440,19 @@ export class AtomDriver implements AgentLoopDriver {
         time: Date.now(),
       }),
     );
-    return executeToolCall({
+    const result = await executeToolCall({
       toolCall: params.toolCall,
       fingerprints: this.fingerprints,
       context: this.toolContext,
     });
+    const mutating =
+      params.toolCall.name === "write_file" ||
+      params.toolCall.name === "edit_file" ||
+      params.toolCall.name === "delete_file";
+    if (result.status === "ok" && mutating && this.onFiles) {
+      this.onFiles({ ...this.toolContext.files });
+    }
+    return result;
   }
 
   recordAssistantMessage(params: { turn: number; step: number; message: LoopAssistantMessage }): void {

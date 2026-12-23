@@ -18,9 +18,11 @@ import {
 } from "@/lib/agent/events";
 import {
   clearController,
+  clearLiveFiles,
   clearLiveSteps,
   getController,
   registerController,
+  setLiveFiles,
   setLiveSteps,
   turnKey,
 } from "@/lib/agent/live";
@@ -84,6 +86,7 @@ export async function startRun(params: { projectId: string; prompt: string; turn
     .finally(() => {
       clearController(key);
       clearLiveSteps(key);
+      clearLiveFiles(key);
     });
 }
 
@@ -136,6 +139,7 @@ async function executeRun(params: {
     const activeDriver = new AtomDriver({
       channel,
       onSteps: persistSteps,
+      onFiles: (next) => setLiveFiles(key, next),
       projectId,
       turn,
       initialFiles: parentFiles,
