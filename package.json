@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:server": "NODE_OPTIONS=--max-old-space-size=1024 NEXT_TELEMETRY_DISABLED=1 next build --webpack",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate deploy",
+    "pm2:reload": "pm2 reload ecosystem.config.js --update-env"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
