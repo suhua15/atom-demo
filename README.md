@@ -1,129 +1,77 @@
-# Atom Demo
+# Atom Demo 笔试说明
 
-一个类似 [atoms.dev](https://atoms.dev) 的 AI Agent 建站 Demo：输入需求 → Agent 增量写文件 → 实时查看步骤与预览 → 继续对话迭代 → 版本分支/切换 → 发布为公开只读页面。
+一个类似 [atoms.dev](https://atoms.dev) 的 AI Agent 建站 Demo：输入需求 → Agent 增量写文件 → 实时查看过程与文件 → 预览 → 继续对话迭代 → 版本分支/切换 → 发布为公开只读页面。
 
-在线演示：<https://demo.example.com>
-
-## 功能
-
-- **对话生成**：DeepSeek 兼容接口；Agent 通过 `list_files` / `read_file` / `write_file` / `edit_file` / `delete_file` / `finish` 工具增量修改代码，`finish` 时按契约全量校验。
-- **过程可视**：思考过程（可折叠）、正文、工具调用与结果、模型请求 按轮次展示；运行中增量步骤 + 轮询，可随时停止；超时/失败保留已产出内容并归档。
-- **实时预览**：服务端把版本文件注入固定 scaffold（Babel + 自托管 React 18 ESM）返回 HTML；工作台在 `sandbox="allow-scripts allow-forms"` iframe 中预览，页面里直接跑 React。
-- **版本控制**：每次生成产生不可变版本（`seq`、父版本、文件快照）；版本历史可预览任意版本、切换当前版本、基于历史版本继续分支。
-- **手动编辑**：代码高亮查看/编辑，草稿预览（校验后渲染），可保存为手动编辑版本。
-- **发布**：首次 Publish 生成 `/p/{slug}`，Update 切换线上版本，Unpublish 下线；线上页面只读，继续生成不影响线上。
-- **事件日志**：`run_events` 只追加、项目内连号；对话气泡、步骤轨迹与模型上下文分别是两条独立投影，不直接依赖运行表。
-
-## 技术栈
-
-Next.js 16（App Router）、React 19、Prisma 6 + SQLite、highlight.js、react-markdown + remark-gfm、Tailwind 无（手写 CSS Modules）。
-
-## 本地运行
-
-```bash
-pnpm install
-cp .env.example .env   # 填入 LLM_API_KEY，按需调整 LLM_* 变量
-pnpm exec prisma migrate deploy
-pnpm dev
-```
-
-打开 <http://localhost:3000>。测试可指定端口与独立构建目录：`NEXT_DIST_DIR=.next-test pnpm exec next dev -p 3002`。
-
-### 环境变量
-
-| 变量 | 说明 |
-|---|---|
-| `DATABASE_URL` | SQLite 路径，默认 `file:./dev.db`；生产使用 `file:./prod.db` |
-| `LLM_BASE_URL` | OpenAI 兼容接口地址，默认 `https://api.deepseek.com` |
-| `LLM_MODEL` | 模型名，默认 `deepseek-flash` |
-| `LLM_API_KEY` | 模型密钥（只放服务端环境变量） |
-| `LLM_MAX_OUTPUT_TOKENS` | 单次模型调用输出上限，默认 `32768` |
-| `LLM_THINKING` | `disabled` 关闭思考；默认不传 |
-| `LLM_REQUEST_TIMEOUT_MS` | 单次上游请求超时，默认 `120000` |
-
-## 目录
-
-- `app/`：页面与 API（`/` 首页、`/project/[id]` 工作台、`/preview/[versionId]`、`/p/[slug]` 公开页、`/api/projects/**`）
-- `lib/agent/`：工具集、模型循环、上游调用、事件构建、UI 投影（`projection.ts`）、模型上下文投影（`model-context.ts`）、实时步骤（`live.ts`）
-- `lib/deploy.ts`：发布 slug 与下线/404 页面
-- `prisma/`：schema 与迁移
-- `scaffold/`：预览脚手架（`index.html` + 自托管 Babel）
-- `public/vendor/`：自托管 React / ReactDOM ESM（importmap 指向本地，不依赖 esm.sh）
-- `docs/`：里程碑、架构、设计文档
+- GitHub 源代码：<https://github.com/suhua15/atom-demo>（Public）
+- Demo 访问链接：见笔试提交文档（部署在自有服务器，单用户无鉴权，不在仓库中公开地址）
 
 ## 演示路径
 
-1. 首页输入需求（如「做一个待办清单」）→ 自动进入工作台，左侧展示每轮步骤，右侧实时预览。
-2. 继续输入修改（如「把标题改为我的待办」）→ 生成 v2，右上角版本下拉可查看历史版本、基于历史版本继续。
-3. 点击右上角「发布」→ 生成公开链接 `/p/{slug}`；在无痕窗口打开验证。
-4. 继续生成新版本后线上仍是旧版本；在发布面板点击「更新到当前版本」切换线上；「下线」后访问显示下线页，链接保留可重新发布。
+1. 首页输入需求（如「做一个待办清单」）→ 自动进入工作台：左侧展示每轮思考过程、正文、工具调用与结果；右侧文件树与文件内容随生成实时更新（生成中只读），模型调用 `finish` 后切换为正式版本预览。
+2. 继续输入修改需求（如「把标题改为我的待办」）→ 生成 v2；右上角版本下拉可预览历史版本、切换当前版本、基于历史版本继续分支。
+3. 点击右上角「发布」→ 生成公开只读页面 `/p/{slug}`；继续生成新版本不影响线上，需要在发布面板手动「更新到当前版本」；「下线」后访问显示下线页，slug 保留可重新发布。
 
-## 部署（方案 A：自有服务器 PM2 + Nginx + certbot）
+## 实现思路与关键取舍
 
-服务器：轻量云服务器 2 核 2G，`example.com` 已有博客运行在 3000 端口；本项目独立目录、独立 SQLite、端口 3001。
+### 生成链路
 
-```bash
-# 目录与依赖
-mkdir -p /srv/atoms-demo && cd /srv/atoms-demo
-# 同步代码/压缩包后写入 .env（DATABASE_URL="file:./prod.db"，填 LLM_*）
-pnpm install --frozen-lockfile
+- Agent 使用增量文件工具：`list_files` / `read_file` / `write_file` / `edit_file` / `delete_file` / `finish`，而不是让模型一次性输出整站大 JSON。这样能避免长输出截断、思考内容塞代码、失败后全量重写；模型只需局部读写，修改成本低。
+- `finish` 时对虚拟工作区做全量契约校验（入口、import、循环依赖、文件数量与大小限制等），通过才保存版本；校验失败让模型修正，重试耗尽或上游异常时降级为内置模板并明确标注。
+- 模型调用支持流式思考/正文、同通道重试、请求超时、取消、输出上限和「思考过长」提示（最多 3 次）；取消/超时归档已产出的思考与正文，不丢过程。
 
-# 迁移（首次会建表）
-pnpm prisma:migrate
+### 数据与状态
 
-# 2G 约束：必须用 webpack + 1024MB 堆上限，且在业务低峰/停服时构建
-pnpm exec prisma generate
-pm2 stop atoms-demo || true
-pnpm build:server
+- `run_events` 是唯一真源：只追加、项目内连号；任务状态、对话气泡、步骤轨迹都由事件投影得出，不维护独立的 `runs` / `messages` 表。
+- UI 投影与模型上下文投影是两条独立链路：UI 投影负责对话气泡与步骤展示；模型上下文只回放真人输入与每轮最终回复，跳过被中断/错误的半截消息、插件提示和工具调用细节，避免污染上下文。
+- 运行中实时步骤与实时文件快照放在单实例内存中，前端每 500ms 轮询；轮次结束/取消时清理并回落到持久化投影。取舍是牺牲多实例扩展，换取实现简单和 2G 小机器上的可控性。
 
-# 进程守护（fork 单实例，端口 3001，512M 重启上限）
-pm2 start ecosystem.config.js
-pm2 save
-```
+### 版本与发布
 
-Nginx（`/etc/nginx/conf.d/demo.example.com.conf`）：
+- 每次生成产生不可变版本（`seq`、父版本、文件快照、入口、脚手架版本）；`current_version_id` 只表示当前工作版本。支持历史查看、切换当前版本、基于历史版本继续分支，以及手动编辑（草稿先预览校验，再保存为版本）。
+- 发布用 `deployments` 表记录 `slug`、`live_version_id`、`status`。公开页 `/p/[slug]` 只读读取 live 版本，不暴露工作台接口；继续生成不会自动更新线上，必须手动 Update；Unpublish 保留 slug 以便重新发布。发布/更新/下线动作写入 `app/notice` 事件日志。
 
-```nginx
-server {
-    server_name demo.example.com;
-    location / {
-        proxy_pass http://127.0.0.1:3001;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-    client_max_body_size 5m;
-    listen 80; # 随后由 certbot 改写为 443 + 重定向
-}
-```
+### 预览与部署取舍
 
-```bash
-nginx -t && nginx -s reload
-certbot --nginx -d demo.example.com --non-interactive --agree-tos --redirect
-```
+- 版本 HTML 注入固定 scaffold，React 代码在 `sandbox="allow-scripts allow-forms"` iframe 中运行，隔离同源能力（不开放 `allow-same-origin`）；Babel 与 React ESM 均自托管，不依赖运行时 CDN。sandbox 的 opaque origin 导致模块跨域，因此本地 vendor 资源配置 CORS，并用 `document.baseURI` 生成 importmap 绝对地址。
+- 线上采用云服务器 2 核 2G + PM2 单实例 + Nginx 反向代理 + certbot HTTPS + 独立 SQLite（每日 `sqlite3 .backup` 备份）；与同机原有博客使用不同目录、端口、数据库与 Nginx vhost，互不影响。构建使用 webpack + 1024MB 堆上限，先停应用再构建。
 
-备份（`/etc/cron.d/atoms-backup` 追加，保留 7 天）：
+## 当前完成程度
 
-```cron
-0 4 * * * root cd /srv/atoms-demo && sqlite3 prisma/prod.db ".backup /srv/backups/atoms-$(date +\%F).db" && find /srv/backups -name "atoms-*.db" -mtime +7 -delete
-```
+### 已完成
 
-更新发布：同步代码 → `pnpm install --frozen-lockfile` → `pnpm prisma:migrate` → `pm2 stop atoms-demo` → `pnpm build:server` → `pm2 start ecosystem.config.js`（或 `pnpm pm2:reload`）。构建期间不要与博客的 `next build` 同时进行。
+- 首页项目列表与新建项目、工作台对话/步骤区、预览 iframe
+- DeepSeek 生成循环、增量文件工具、契约校验、失败重试与模板降级
+- 流式思考/正文（思考可折叠）、工具调用/结果展示、取消生成、超时/失败归档、思考过长保护
+- 生成中实时文件快照，文件树与文件内容实时只读查看
+- 版本历史、历史版本预览、切换当前版本、基于历史版本分支、手动编辑与草稿预览保存
+- 发布 / 更新线上 / 下线、公开页 `/p/[slug]`、线上版本标记与「落后于当前版本」提示
+- 生产部署、HTTPS、独立数据库与每日备份、自托管前端依赖
 
-## Non-goals 与取舍
+### 未做 / 明确取舍
 
-- **单用户、无注册/无隔离**：所有项目共享，任何访问者都能查看/修改/发布项目。仅为笔试演示，不是多租户产品。
-- **不做配额/预扣费**：模型 key 配置在服务器环境变量，由后台限额之外自行控制；面试前注意成本。
-- **不做代码沙箱执行**：生成代码只在浏览器 iframe（`allow-scripts allow-forms`，无同源权限）里运行，不接受任意服务端命令工具。
-- **不做对象存储/多实例**：SQLite 单文件、PM2 单实例；WAL 下多读者并发、单写者，规模够 Demo 使用。
-- **模型失败降级**：校验重试耗尽或上游异常时保存内置模板并标注，不白屏。
-- **预览依赖自托管 React 18 ESM**：`public/vendor/*.mjs` 来自 esm.sh 的 bundled 产物，importmap 指向本地，离线/CDN 不可用时仍可渲染；Babel 同样位于 `scaffold/vendor/`。
+- 无登录、无用户隔离、无权限与额度/计费（单用户 Demo）
+- 无服务端代码执行沙箱，`run_command` 类能力未做；仅浏览器 iframe 隔离
+- 无自动化测试与 CI，主要靠手工端到端验证
+- 前端轮询而非 SSE/WebSocket；实时步骤与实时文件在进程内存，重启会丢失进行中的展示
+- SQLite 单实例、不支持横向扩容；无对象存储和静态资源上传
+- 只接入单一模型通道（DeepSeek）；发布站点为固定 `/p/{slug}`，不支持自定义域名
 
-## 验证
+## 继续投入时间的扩展与优先级
 
-- 生成后刷新工作台/重启 PM2，项目、版本、发布状态仍在。
-- 取消/超时后步骤不再显示“正在请求模型…”，已产出思考归档展示，版本保持不变。
-- 发布 → 无痕窗口访问 `/p/{slug}` 页面交互正常；Update 后刷新可更新；Unpublish 显示下线页；不存在 slug 返回 404。
-- 断网 CDN 时预览仍可渲染（React ESM 已本地化）。
+### P0：真实可用前必须补
+
+1. 用户与权限隔离：账号体系、项目归属、接口鉴权，避免任意访客修改/发布他人项目；加请求频率与模型额度限制。
+2. 服务端执行沙箱：若开放 `run_command`/构建命令，必须独立容器/沙箱与资源限制。
+3. 自动化回归测试与可观测性：生成/取消/发布关键路径测试、结构化日志、错误追踪与健康检查。
+
+### P1：显著提升生成质量与体验
+
+4. 用 SSE 替代轮询，把流式思考和实时文件做成真正的服务端推送，并将进行中状态持久化以便多实例/重启恢复。
+5. 版本 diff 与回滚、失败重试按钮、生成队列与并发控制。
+6. 模型多通道与故障切换、超时/费用预算策略。
+
+### P2：扩展与规模化
+
+7. SQLite 迁移到 PostgreSQL、对象存储、生成任务队列，支持多实例部署。
+8. 发布站点自定义域名/独立部署配置；团队协作与版本评审。
+9. 更多输入形态（截图/附件）与可观测的生成质量指标。
