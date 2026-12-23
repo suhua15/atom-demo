@@ -1,9 +1,20 @@
+export interface RunToolCallView {
+  name: string;
+  argsSummary: string;
+}
+
 export interface RunStep {
   kind: "model" | "tool" | "notice";
   step?: number;
   title: string;
   detail?: string;
   status?: "ok" | "error" | "running";
+  /** 模型这一步的思考内容（reasoning） */
+  reasoning?: string;
+  /** 模型这一步请求的工具调用摘要 */
+  toolCalls?: RunToolCallView[];
+  /** 工具入参摘要 */
+  argsSummary?: string;
 }
 
 function isRunStep(item: unknown): item is RunStep {

@@ -2,6 +2,15 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { validateFiles } from "@/lib/agent/validate-files";
 import { DEFAULT_ENTRY } from "@/lib/render-preview";
+import { createClientGeneratedId } from "@/lib/agent/constants";
+import { nextTurn } from "@/lib/agent/run";
+import {
+  appendEvents,
+  buildNoticeEvent,
+  buildTurnEndEvent,
+  buildTurnStartEvent,
+  buildUserMessageEvent,
+} from "@/lib/agent/events";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
@@ -49,15 +58,27 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       },
     });
     await tx.project.update({ where: { id }, data: { currentVersionId: version.id } });
-    await tx.message.create({
-      data: {
-        projectId: id,
-        role: "assistant",
-        content: `已保存手动编辑版本 v${seq}（基于 v${parentVersion?.seq ?? 0}）。`,
-      },
-    });
     return { versionId: version.id, seq };
   });
 
-  return NextResponse.json(result, { status: 201 });
+  const turn = await nextTurn(id);
+  const time = Date.now();
+  await appendEvents(id, [
+    buildTurnStartEvent({ turn, time }),
+    buildUserMessageEvent({
+      turn,
+      step: 1,
+      messageId: createClientGeneratedId(),
+      text: "手动编辑代码",
+      time,
+    }),
+    buildNoticeEvent({
+      turn,
+      text: `已保存手动编辑版本 v${result.seq}（基于 v${parentVersion?.seq ?? 0}）。`,
+      time,
+    }),
+    buildTurnEndEvent({ turn, reason: "completed", time }),
+  ]);
+
+  return NextResponse.json({ versionId: result.versionId, seq: result.seq }, { status: 201 });
 }

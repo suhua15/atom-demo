@@ -32,6 +32,7 @@ export interface ChannelRequestParams {
   /** 这一步是否声明工具（`false` ⇒ 请求体不带 `tools`） */
   toolsEnabled: boolean;
   maxOutputTokens: number;
+  thinking?: { type: "enabled" | "disabled" } | null;
   signal: AbortSignal;
   /** 墙钟三档的注入点（生产不传；探针把三档压到毫秒级用） */
   wallClock?: Partial<WallClockBudgets>;
@@ -138,6 +139,7 @@ export async function runChannelRequest(params: ChannelRequestParams): Promise<L
         stream: true,
         stream_options: { include_usage: true },
         max_tokens: maxOutputTokens,
+        ...(params.thinking ? { thinking: params.thinking } : {}),
         // 空数组不下发该字段：不声明工具的请求形状与从前逐字节一致（前缀缓存也认这个形状）
         ...(toolsEnabled && tools.length > 0 ? { tools } : {}),
       }),

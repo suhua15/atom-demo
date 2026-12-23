@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { scheduleRun } from "@/lib/agent/run";
+import { nextTurn, startRun } from "@/lib/agent/run";
 
 const MAX_PROMPT_CHARS = 4000;
 
@@ -36,14 +36,9 @@ export async function POST(request: Request) {
   const trimmed = prompt.trim();
   const name = projectNameFromPrompt(trimmed);
 
-  const { projectId, runId } = await prisma.$transaction(async (tx) => {
-    const project = await tx.project.create({ data: { name } });
-    await tx.message.create({ data: { projectId: project.id, role: "user", content: trimmed } });
-    const run = await tx.run.create({ data: { projectId: project.id, prompt: trimmed } });
-    return { projectId: project.id, runId: run.id };
-  });
+  const project = await prisma.project.create({ data: { name } });
+  const turn = await nextTurn(project.id);
+  await startRun({ projectId: project.id, prompt: trimmed, turn });
 
-  scheduleRun(runId);
-
-  return NextResponse.json({ projectId, runId }, { status: 201 });
+  return NextResponse.json({ projectId: project.id, turn }, { status: 201 });
 }
