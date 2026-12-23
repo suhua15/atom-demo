@@ -1,0 +1,67 @@
+:root {
+  --canvas: #f7f7f5;
+  --surface: #ffffff;
+  --surface-muted: #f1f1ef;
+  --ink: #1f1f1e;
+  --ink-muted: #6f6f6c;
+  --ink-faint: #a3a39f;
+  --border: #e6e6e2;
+  --border-strong: #d6d6d1;
+  --accent: #1f1f1e;
+  --accent-contrast: #ffffff;
+  --danger: #b42318;
+  --radius-card: 20px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(31, 31, 30, 0.04), 0 12px 32px -12px rgba(31, 31, 30, 0.12);
+  --shadow-float: 0 1px 2px rgba(31, 31, 30, 0.04), 0 16px 40px -16px rgba(31, 31, 30, 0.16);
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+  --focus-ring: 0 0 0 3px rgba(31, 31, 30, 0.16);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(31, 31, 30, 0.12);
+}
+
+button,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
