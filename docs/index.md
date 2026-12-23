@@ -14,7 +14,7 @@ Atoms 复刻 Demo：**深度赋能**（Atoms 平台团队）笔试项目——�
 
 ## 当前进度
 
-已完成 M1（项目/版本/预览闭环：Prisma + SQLite、首页项目栏、`/project/[id]` 工作台、`/preview/[versionId]`）；下一步 M2 接入 Agent 生成（见 [里程碑](./里程碑.md)）。
+M1、M2 已完成：真实 DeepSeek（deepseek-flash）生成已验收——模型调用 finalize_site 提交文件、服务端契约校验、步骤流实时展示、模型失败/未提交文件时降级模板并标注。下一步 M3 对话迭代与版本控制（见 [里程碑](./里程碑.md)）。
 
 ```
 atom-demo/
