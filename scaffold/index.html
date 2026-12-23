@@ -27,15 +27,23 @@
       color: #e6e6e6;
     }
   </style>
-  <script type="importmap">
-  {
-    "imports": {
-      "react": "https://esm.sh/react@18.3.1",
-      "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime",
-      "react-dom": "https://esm.sh/react-dom@18.3.1",
-      "react-dom/client": "https://esm.sh/react-dom@18.3.1/client"
-    }
-  }
+  <script>
+    (() => {
+      // sandbox iframe 里 location.origin 是 "null"，用文档实际地址拼绝对 URL；
+      // 模块从 blob: URL 加载时相对路径会按 blob 解析，必须给完整 URL。
+      const vendor = (file) => new URL("/vendor/" + file, document.baseURI).href;
+      const el = document.createElement("script");
+      el.type = "importmap";
+      el.textContent = JSON.stringify({
+        imports: {
+          react: vendor("react.mjs"),
+          "react/jsx-runtime": vendor("react-jsx-runtime.mjs"),
+          "react-dom": vendor("react-dom.mjs"),
+          "react-dom/client": vendor("react-dom-client.mjs"),
+        },
+      });
+      document.currentScript.after(el);
+    })();
   </script>
 </head>
 <body>
