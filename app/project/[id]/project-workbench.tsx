@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import hljs from "highlight.js/lib/core";
 import typescript from "highlight.js/lib/languages/typescript";
 import cssLang from "highlight.js/lib/languages/css";
 import {
   ArrowLeft,
   ArrowUp,
+  Brain,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -17,11 +19,16 @@ import {
   FileText,
   FolderClosed,
   FolderOpen,
+  Copy,
   LoaderCircle,
   Pencil,
   Sparkles,
+  Square,
+  Wrench,
   XCircle,
 } from "lucide-react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { normalizeSteps, type RunStep } from "@/lib/agent/steps";
 import styles from "./project-workbench.module.css";
 
@@ -77,26 +84,203 @@ function CodeEditor({
   );
 }
 
-interface WorkbenchMessage {
+const THINKING_PREVIEW_CHARS = 72;
+
+function MarkdownContent({ text, compact }: { text: string; compact?: boolean }) {
+  return (
+    <div className={compact ? `${styles.markdown} ${styles.markdownCompact}` : styles.markdown}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+    </div>
+  );
+}
+
+function ThinkingBlock({ text, running }: { text: string; running?: boolean }) {
+  const [userExpanded, setUserExpanded] = useState<boolean | null>(null);
+  const [copied, setCopied] = useState(false);
+  const expanded = userExpanded ?? Boolean(running);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // 复制失败不影响阅读
+    }
+  }
+
+  return (
+    <div className={styles.traceBlock}>
+      <button
+        type="button"
+        className={styles.traceRow}
+        aria-expanded={expanded}
+        onClick={() => setUserExpanded(!expanded)}
+      >
+        <ChevronRight
+          size={13}
+          strokeWidth={2}
+          className={`${styles.traceChevron} ${expanded ? styles.traceChevronOpen : ""}`}
+          aria-hidden="true"
+        />
+        <span className={styles.traceBadge}>
+          <Brain size={12} strokeWidth={2} aria-hidden="true" />
+        </span>
+        <span className={styles.traceLabel}>{running ? "正在思考" : "思考过程"}</span>
+        {!expanded && <span className={styles.tracePreview}>{text.slice(0, THINKING_PREVIEW_CHARS)}</span>}
+        <span className={styles.traceMeta}>{text.length} 字</span>
+      </button>
+      {expanded && (
+        <>
+          <pre className={styles.thinkingText}>{text}</pre>
+          <div className={styles.traceFooter}>
+            <span>思考过程不属于回答内容，仅作过程展示</span>
+            <button type="button" className={styles.traceCopyButton} onClick={() => void copy()}>
+              {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+              <span>{copied ? "已复制" : "复制"}</span>
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ToolStepBlock({ step }: { step: RunStep }) {
+  const [expanded, setExpanded] = useState(false);
+  const isError = step.status === "error";
+
+  return (
+    <div className={`${styles.traceBlock} ${isError ? styles.traceBlockError : ""}`}>
+      <button
+        type="button"
+        className={styles.traceRow}
+        aria-expanded={expanded}
+        onClick={() => setExpanded((open) => !open)}
+      >
+        <ChevronRight
+          size={13}
+          strokeWidth={2}
+          className={`${styles.traceChevron} ${expanded ? styles.traceChevronOpen : ""}`}
+          aria-hidden="true"
+        />
+        <span className={styles.traceBadge}>
+          <Wrench size={12} strokeWidth={2} aria-hidden="true" />
+        </span>
+        <span className={styles.traceLabel}>{step.title}</span>
+        {step.argsSummary && <span className={styles.tracePreview}>{step.argsSummary}</span>}
+        <span className={styles.traceMeta}>
+          <span className={isError ? styles.metaDotError : styles.metaDotOk} />
+          {isError ? "失败" : "成功"}
+        </span>
+      </button>
+      {expanded && (
+        <div className={styles.toolDetails}>
+          {step.argsSummary && (
+            <div className={styles.toolDetailSection}>
+              <span className={styles.toolDetailLabel}>入参</span>
+              <pre className={styles.toolDetailPre}>{step.argsSummary}</pre>
+            </div>
+          )}
+          {step.detail && (
+            <div className={styles.toolDetailSection}>
+              <span className={styles.toolDetailLabel}>结果</span>
+              <pre className={styles.toolDetailPre}>{step.detail}</pre>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ModelStepBlock({ step }: { step: RunStep }) {
+  const running = step.status === "running";
+  return (
+    <div className={styles.modelStep}>
+      <div className={styles.modelStepHead}>
+        <span className={running ? styles.modelStepDotLive : styles.modelStepDot} aria-hidden="true" />
+        {step.title}
+      </div>
+      {step.reasoning && <ThinkingBlock text={step.reasoning} running={running} />}
+      {step.detail && <MarkdownContent text={step.detail} compact />}
+      {running && !step.reasoning && !step.detail && (
+        <div className={styles.waitingLine}>
+          <LoaderCircle size={13} className={styles.spin} aria-hidden="true" />
+          <span>正在请求模型…</span>
+        </div>
+      )}
+      {step.toolCalls?.map((call, index) => (
+        <div key={`${call.name}-${index}`} className={styles.requestedToolRow}>
+          <span className={styles.traceBadge}>
+            <Wrench size={12} strokeWidth={2} aria-hidden="true" />
+          </span>
+          <span className={styles.traceLabel}>请求工具</span>
+          <code className={styles.toolName}>{call.name}</code>
+          {call.argsSummary && <span className={styles.tracePreview}>{call.argsSummary}</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StepView({ step }: { step: RunStep }) {
+  if (step.kind === "model") return <ModelStepBlock step={step} />;
+  if (step.kind === "tool") return <ToolStepBlock step={step} />;
+  return (
+    <div className={step.status === "error" ? styles.noticeBlockError : styles.noticeBlock}>
+      {step.status === "error" ? (
+        <XCircle size={13} className={styles.stepErrorIcon} aria-hidden="true" />
+      ) : (
+        <CheckCircle2 size={13} className={styles.stepOkIcon} aria-hidden="true" />
+      )}
+      <div className={styles.stepBody}>
+        <span className={styles.stepTitle}>{step.title}</span>
+        {step.detail && <span className={styles.stepDetail}>{step.detail}</span>}
+      </div>
+    </div>
+  );
+}
+
+interface TurnMessage {
   id: string;
-  role: string;
   content: string;
   createdAt: string;
 }
 
+interface TurnView {
+  turn: number;
+  user: TurnMessage | null;
+  assistant: TurnMessage | null;
+  steps: RunStep[];
+  status: string;
+  error: string | null;
+}
+
 interface RunView {
-  id: string;
+  turn: number;
   status: string;
   steps: RunStep[];
   error: string | null;
 }
 
+interface VersionSummary {
+  id: string;
+  seq: number;
+  name: string;
+  parentVersionId: string | null;
+  createdAt: string;
+}
+
 interface Props {
   project: { id: string; name: string };
   version: { id: string; seq: number; name: string } | null;
+  currentVersionSeq: number | null;
+  viewingHistorical: boolean;
+  versions: VersionSummary[];
   files: Record<string, string>;
   run: RunView | null;
-  messages: WorkbenchMessage[];
+  turns: TurnView[];
 }
 
 interface FileNode {
@@ -212,7 +396,16 @@ function FileTree({
   );
 }
 
-export function ProjectWorkbench({ project, version, files, run: initialRun, messages }: Props) {
+export function ProjectWorkbench({
+  project,
+  version,
+  currentVersionSeq,
+  viewingHistorical,
+  versions,
+  files,
+  run: initialRun,
+  turns,
+}: Props) {
   const previewUrl = version ? `/preview/${version.id}` : null;
   const router = useRouter();
   const [prompt, setPrompt] = useState("");
@@ -226,7 +419,47 @@ export function ProjectWorkbench({ project, version, files, run: initialRun, mes
   const [previewingDraft, setPreviewingDraft] = useState(false);
   const [draftErrors, setDraftErrors] = useState<string[]>([]);
   const [savingDraft, setSavingDraft] = useState(false);
+  const [versionPanelOpen, setVersionPanelOpen] = useState(false);
+  const [switchingVersion, setSwitchingVersion] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [followingBottom, setFollowingBottom] = useState(true);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+  const stickToBottomRef = useRef(true);
+  const FOLLOW_THRESHOLD_PX = 80;
   const filePaths = Object.keys(files).sort();
+
+  async function switchCurrentVersion(versionId: string, continueFrom: boolean) {
+    if (switchingVersion) return;
+    setSwitchingVersion(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/projects/${project.id}/current-version`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ versionId }),
+      });
+      if (!response.ok) {
+        const data: unknown = await response.json().catch(() => null);
+        setError(
+          data && typeof data === "object" && "error" in data && typeof data.error === "string"
+            ? data.error
+            : "切换版本失败",
+        );
+        return;
+      }
+      setVersionPanelOpen(false);
+      router.push(`/project/${project.id}`);
+      router.refresh();
+      if (continueFrom) {
+        window.setTimeout(() => composerRef.current?.focus(), 500);
+      }
+    } catch {
+      setError("网络错误，切换版本失败");
+    } finally {
+      setSwitchingVersion(false);
+    }
+  }
 
   function extractDraftErrors(data: unknown, fallback: string): string[] {
     if (data && typeof data === "object") {
@@ -311,23 +544,48 @@ export function ProjectWorkbench({ project, version, files, run: initialRun, mes
   }, [initialRun]);
 
   useEffect(() => {
+    const el = chatScrollRef.current;
+    if (!el) return;
+    // 只有处于“跟随底部”状态时才自动滚动；用户上滑后不再干扰其位置
+    if (!stickToBottomRef.current) return;
+    el.scrollTop = el.scrollHeight;
+  }, [turns, run?.steps, isRunning]);
+
+  function handleChatScroll() {
+    const el = chatScrollRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const atBottom = distance <= FOLLOW_THRESHOLD_PX;
+    stickToBottomRef.current = atBottom;
+    setFollowingBottom(atBottom);
+  }
+
+  function scrollToBottom() {
+    const el = chatScrollRef.current;
+    if (!el) return;
+    stickToBottomRef.current = true;
+    setFollowingBottom(true);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  useEffect(() => {
     setSelectedFile(null);
   }, [version?.id]);
 
   useEffect(() => {
     if (!run || run.status !== "running") return;
-    const runId = run.id;
+    const turn = run.turn;
     let active = true;
     const timer = setInterval(async () => {
       try {
-        const response = await fetch(`/api/runs/${runId}`);
+        const response = await fetch(`/api/projects/${project.id}/turns/${turn}`);
         if (!response.ok) return;
         const data: unknown = await response.json();
         if (!active || !data || typeof data !== "object") return;
-        if (!("id" in data) || !("status" in data) || typeof data.status !== "string") return;
+        if (!("status" in data) || typeof data.status !== "string") return;
         const steps = normalizeSteps("steps" in data ? data.steps : []);
         const nextError = "error" in data && typeof data.error === "string" ? data.error : null;
-        setRun({ id: runId, status: data.status, steps, error: nextError });
+        setRun({ turn, status: data.status, steps, error: nextError });
         if (data.status !== "running") {
           clearInterval(timer);
           router.refresh();
@@ -335,14 +593,27 @@ export function ProjectWorkbench({ project, version, files, run: initialRun, mes
       } catch {
         // 轮询失败下一轮继续
       }
-    }, 1000);
+    }, 500);
     return () => {
       active = false;
       clearInterval(timer);
     };
-  }, [run?.id, run?.status, router]);
+  }, [run?.turn, run?.status, project.id, router]);
+
+  async function stopRun() {
+    if (!run || run.status !== "running" || cancelling) return;
+    setCancelling(true);
+    try {
+      await fetch(`/api/projects/${project.id}/turns/${run.turn}/cancel`, { method: "POST" });
+    } catch {
+      // 下一轮轮询会继续反映真实状态
+    } finally {
+      setCancelling(false);
+    }
+  }
 
   async function send() {
+    if (viewingHistorical || isRunning) return;
     const trimmed = prompt.trim();
     if (!trimmed || submitting) return;
     setSubmitting(true);
@@ -363,6 +634,8 @@ export function ProjectWorkbench({ project, version, files, run: initialRun, mes
         return;
       }
       setPrompt("");
+      stickToBottomRef.current = true;
+      setFollowingBottom(true);
       router.refresh();
     } catch {
       setError("网络错误，请重试");
@@ -379,7 +652,58 @@ export function ProjectWorkbench({ project, version, files, run: initialRun, mes
             <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
           </Link>
           <span className={styles.projectName}>{project.name}</span>
-          <span className={styles.versionBadge}>{version ? `v${version.seq}` : isRunning ? "生成中" : "未生成"}</span>
+          <div className={styles.versionWrap}>
+            <button
+              type="button"
+              className={styles.versionBadge}
+              aria-haspopup="menu"
+              aria-expanded={versionPanelOpen}
+              onClick={() => setVersionPanelOpen((open) => !open)}
+              disabled={versions.length === 0}
+            >
+              {version ? `v${version.seq}` : isRunning ? "生成中" : "未生成"}
+              {versions.length > 0 && <ChevronDown size={12} aria-hidden="true" />}
+            </button>
+            {versionPanelOpen && (
+              <div className={styles.versionPanel} role="menu">
+                <div className={styles.versionPanelHead}>版本历史</div>
+                <ul className={styles.versionList}>
+                  {versions.map((item) => {
+                    const parent = item.parentVersionId
+                      ? versions.find((candidate) => candidate.id === item.parentVersionId)
+                      : null;
+                    const isCurrent = item.id === version?.id;
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          className={`${styles.versionItem} ${isCurrent ? styles.versionItemActive : ""}`}
+                          onClick={() => {
+                            setVersionPanelOpen(false);
+                            router.push(
+                              item.id === versions.find((v) => v.seq === currentVersionSeq)?.id
+                                ? `/project/${project.id}`
+                                : `/project/${project.id}?version=${item.id}`,
+                            );
+                          }}
+                        >
+                          <span className={styles.versionItemHead}>
+                            <strong>v{item.seq}</strong>
+                            <span>{item.name}</span>
+                            {item.seq === currentVersionSeq && <em>当前</em>}
+                          </span>
+                          <span className={styles.versionItemMeta}>
+                            {parent ? `基于 v${parent.seq} · ` : ""}
+                            {new Date(item.createdAt).toLocaleString("zh-CN", { hour12: false })}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
         </div>
         {previewUrl && (
           <a href={previewUrl} target="_blank" rel="noreferrer" className={styles.openLink}>
@@ -389,56 +713,88 @@ export function ProjectWorkbench({ project, version, files, run: initialRun, mes
         )}
       </header>
 
+      {viewingHistorical && version && (
+        <div className={styles.historyBanner} role="status">
+          <span>
+            正在查看历史版本 v{version.seq}（当前工作版本 v{currentVersionSeq ?? "-"}），文件与预览为只读。
+          </span>
+          <div className={styles.editActions}>
+            <button type="button" className={styles.secondaryButton} onClick={() => router.push(`/project/${project.id}`)}>
+              返回当前版本
+            </button>
+            <button
+              type="button"
+              className={styles.primaryButton}
+              disabled={switchingVersion}
+              onClick={() => void switchCurrentVersion(version.id, true)}
+            >
+              基于此版本继续
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className={styles.body}>
         <aside className={styles.chat} aria-label="对话">
-          <div className={styles.chatScroll}>
-            {messages.map((message) => (
-              <div
-                key={message.id}
-                className={message.role === "user" ? styles.userMessage : styles.assistantMessage}
-              >
-                <span className={styles.messageRole}>{message.role === "user" ? "你" : "Atom"}</span>
-                <p className={styles.messageContent}>{message.content}</p>
-              </div>
-            ))}
-            {run && run.steps.length > 0 && (
-              <div className={styles.stepsCard} role="status" aria-live="polite">
-                <div className={styles.stepsHead}>
-                  {isRunning ? (
-                    <LoaderCircle size={14} className={styles.spin} aria-hidden="true" />
-                  ) : (
-                    <Sparkles size={14} aria-hidden="true" />
+          <div className={styles.chatScroll} ref={chatScrollRef} onScroll={handleChatScroll}>
+            {turns.map((item) => {
+              const liveRun = run && run.turn === item.turn ? run : null;
+              const steps = liveRun ? liveRun.steps : item.steps;
+              const status = liveRun ? liveRun.status : item.status;
+              const running = status === "running";
+              return (
+                <Fragment key={item.turn}>
+                  {item.user && (
+                    <div className={styles.userMessage}>
+                      <span className={styles.messageRole}>你</span>
+                      <p className={styles.messageContent}>{item.user.content}</p>
+                    </div>
                   )}
-                  <span>{isRunning ? "正在生成…" : "本次生成步骤"}</span>
-                </div>
-                <ul className={styles.stepsList}>
-                  {run.steps.map((step, index) => (
-                    <li key={`${step.kind}-${index}`} className={styles.stepItem}>
-                      {step.status === "error" ? (
-                        <XCircle size={13} className={styles.stepErrorIcon} aria-hidden="true" />
-                      ) : (
-                        <CheckCircle2 size={13} className={styles.stepOkIcon} aria-hidden="true" />
-                      )}
-                      <div className={styles.stepBody}>
-                        <span className={styles.stepTitle}>{step.title}</span>
-                        {step.detail && <span className={styles.stepDetail}>{step.detail}</span>}
+                  {steps.length > 0 && (
+                    <div className={styles.stepsCard} role="status" aria-live="polite">
+                      <div className={styles.stepsHead}>
+                        {running ? (
+                          <LoaderCircle size={14} className={styles.spin} aria-hidden="true" />
+                        ) : (
+                          <Sparkles size={14} aria-hidden="true" />
+                        )}
+                        <span>{running ? "正在生成…" : "本次生成步骤"}</span>
                       </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {run && run.steps.length === 0 && isRunning && (
-              <div className={styles.statusCard} role="status">
-                <LoaderCircle size={15} className={styles.spin} aria-hidden="true" />
-                <span>正在理解需求并调用模型…</span>
-              </div>
-            )}
+                      <div className={styles.stepsList}>
+                        {steps.map((step, index) => (
+                          <StepView key={`${step.kind}-${index}`} step={step} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {steps.length === 0 && running && (
+                    <div className={styles.statusCard} role="status">
+                      <LoaderCircle size={15} className={styles.spin} aria-hidden="true" />
+                      <span>正在理解需求并调用模型…</span>
+                    </div>
+                  )}
+                  {item.assistant && (
+                    <div className={styles.assistantMessage}>
+                      <span className={styles.messageRole}>Atom</span>
+                      <MarkdownContent text={item.assistant.content} />
+                    </div>
+                  )}
+                </Fragment>
+              );
+            })}
           </div>
+          {!followingBottom && (
+            <button type="button" className={styles.scrollToBottomButton} onClick={scrollToBottom}>
+              <ChevronDown size={14} aria-hidden="true" />
+              回到底部{isRunning ? "并跟随生成" : ""}
+            </button>
+          )}
           <div className={styles.composer}>
             <textarea
+              ref={composerRef}
               className={styles.composerInput}
               rows={2}
+              disabled={viewingHistorical || isRunning}
               value={prompt}
               onChange={(event) => {
                 setPrompt(event.target.value);
@@ -450,22 +806,41 @@ export function ProjectWorkbench({ project, version, files, run: initialRun, mes
                   void send();
                 }
               }}
-              placeholder="继续描述要修改的内容…"
+              placeholder={
+                viewingHistorical
+                  ? "正在查看历史版本，请先点击「基于此版本继续」"
+                  : isRunning
+                    ? "正在生成中…点击右下角按钮可中断"
+                    : "继续描述要修改的内容…"
+              }
               aria-label="继续描述要修改的内容"
             />
             <div className={styles.composerFooter}>
               <span className={styles.composerError} role="status" aria-live="polite">
                 {error}
               </span>
-              <button
-                type="button"
-                className={styles.sendButton}
-                disabled={!prompt.trim() || submitting}
-                onClick={() => void send()}
-                aria-label="发送修改需求"
-              >
-                <ArrowUp size={16} strokeWidth={2.2} aria-hidden="true" />
-              </button>
+              {isRunning ? (
+                <button
+                  type="button"
+                  className={styles.stopButton}
+                  disabled={cancelling}
+                  onClick={() => void stopRun()}
+                  aria-label="停止生成"
+                  title="停止生成"
+                >
+                  <Square size={13} fill="currentColor" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.sendButton}
+                  disabled={viewingHistorical || !prompt.trim() || submitting}
+                  onClick={() => void send()}
+                  aria-label="发送修改需求"
+                >
+                  <ArrowUp size={16} strokeWidth={2.2} aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
         </aside>
@@ -566,10 +941,12 @@ export function ProjectWorkbench({ project, version, files, run: initialRun, mes
                     </>
                   ) : (
                     <>
-                      <button type="button" className={styles.primaryButton} onClick={startEditing}>
-                        <Pencil size={12} aria-hidden="true" />
-                        编辑
-                      </button>
+                      {!viewingHistorical && (
+                        <button type="button" className={styles.primaryButton} onClick={startEditing}>
+                          <Pencil size={12} aria-hidden="true" />
+                          编辑
+                        </button>
+                      )}
                       <button type="button" className={styles.backToPreview} onClick={() => setSelectedFile(null)}>
                         返回预览
                       </button>

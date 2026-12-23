@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { parseSteps } from "@/lib/agent/steps";
+import { getLiveSteps, turnKey } from "@/lib/agent/live";
+import { deriveTurnOutcome, projectBubbles, projectTurnSteps, type ProjectedEventRow } from "@/lib/agent/projection";
 import { ProjectWorkbench } from "./project-workbench";
 
 function parseFiles(filesJson: string): Record<string, string> {
@@ -16,44 +17,90 @@ function parseFiles(filesJson: string): Record<string, string> {
   return {};
 }
 
-export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProjectPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ version?: string }>;
+}) {
   const { id } = await params;
+  const { version: requestedVersionId } = await searchParams;
+
   const project = await prisma.project.findUnique({
     where: { id },
-    include: {
-      messages: { orderBy: { createdAt: "asc" } },
-      runs: { orderBy: { createdAt: "desc" }, take: 1 },
-    },
+    include: { versions: { orderBy: { seq: "desc" } } },
   });
   if (!project) notFound();
 
-  const version = project.currentVersionId
-    ? await prisma.version.findUnique({ where: { id: project.currentVersionId } })
+  const currentVersion = project.currentVersionId
+    ? project.versions.find((item) => item.id === project.currentVersionId) ?? null
     : null;
-  const files = version ? parseFiles(version.filesJson) : {};
-  const latestRun = project.runs[0];
+  const requestedVersion = requestedVersionId
+    ? project.versions.find((item) => item.id === requestedVersionId) ?? null
+    : null;
+  const viewedVersion = requestedVersion ?? currentVersion;
+  const files = viewedVersion ? parseFiles(viewedVersion.filesJson) : {};
+
+  const eventRows = await prisma.runEvent.findMany({
+    where: { projectId: id },
+    orderBy: { seq: "asc" },
+    select: { type: true, turn: true, time: true, data: true },
+  });
+  const events: ProjectedEventRow[] = eventRows.map((row) => {
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(row.data);
+    } catch {
+      parsed = null;
+    }
+    return { type: row.type, turn: row.turn, time: row.time.toISOString(), data: parsed };
+  });
+
+  const bubbles = projectBubbles(events);
+  const turnNumbers = [...new Set(events.map((event) => event.turn).filter((turn): turn is number => typeof turn === "number"))].sort(
+    (a, b) => a - b,
+  );
+  const turnViews = turnNumbers.map((turn) => {
+    const outcome = deriveTurnOutcome(events, turn);
+    const staticSteps = projectTurnSteps(events, turn);
+    const steps = outcome.status === "running" ? (getLiveSteps(turnKey(id, turn)) ?? staticSteps) : staticSteps;
+    const user = bubbles.find((bubble) => bubble.turn === turn && bubble.role === "user") ?? null;
+    const assistant = bubbles.find((bubble) => bubble.turn === turn && bubble.role === "assistant") ?? null;
+    return {
+      turn,
+      user: user ? { id: user.id, content: user.content, createdAt: user.createdAt } : null,
+      assistant: assistant ? { id: assistant.id, content: assistant.content, createdAt: assistant.createdAt } : null,
+      steps,
+      status: outcome.status,
+      error: outcome.error,
+    };
+  });
+  const latestView = turnViews.length > 0 ? turnViews[turnViews.length - 1] : null;
+  const run = latestView
+    ? { turn: latestView.turn, status: latestView.status, steps: latestView.steps, error: latestView.error }
+    : null;
 
   return (
     <ProjectWorkbench
       project={{ id: project.id, name: project.name }}
-      version={version ? { id: version.id, seq: version.seq, name: version.name } : null}
-      files={files}
-      run={
-        latestRun
-          ? {
-              id: latestRun.id,
-              status: latestRun.status,
-              steps: parseSteps(latestRun.stepsJson),
-              error: latestRun.error,
-            }
+      version={
+        viewedVersion
+          ? { id: viewedVersion.id, seq: viewedVersion.seq, name: viewedVersion.name }
           : null
       }
-      messages={project.messages.map((message) => ({
-        id: message.id,
-        role: message.role,
-        content: message.content,
-        createdAt: message.createdAt.toISOString(),
+      currentVersionSeq={currentVersion?.seq ?? null}
+      viewingHistorical={viewedVersion !== null && currentVersion !== null && viewedVersion.id !== currentVersion.id}
+      versions={project.versions.map((item) => ({
+        id: item.id,
+        seq: item.seq,
+        name: item.name,
+        parentVersionId: item.parentVersionId,
+        createdAt: item.createdAt.toISOString(),
       }))}
+      files={files}
+      run={run}
+      turns={turnViews}
     />
   );
 }
