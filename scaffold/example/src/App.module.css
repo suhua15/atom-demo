@@ -1,0 +1,74 @@
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 56px 24px 72px;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 36px;
+}
+
+.badge {
+  display: inline-block;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8a6a3f;
+  background: #f2e8d8;
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+
+.title {
+  margin: 16px 0 10px;
+  font-size: 34px;
+  color: #2b2a26;
+}
+
+.subtitle {
+  margin: 0;
+  color: #6b675e;
+  font-size: 15px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.counter {
+  margin-top: 36px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: center;
+  padding: 20px 16px;
+  border: 1px solid #e5e1d8;
+  border-radius: 12px;
+  background: #fff;
+  color: #6b675e;
+}
+
+.count {
+  font-size: 22px;
+  color: #2b2a26;
+}
+
+.button {
+  border: none;
+  border-radius: 8px;
+  padding: 10px 16px;
+  background: #2b2a26;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.button:hover {
+  background: #4a463c;
+}

@@ -1,0 +1,30 @@
+:root {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #faf8f3;
+  color: #2b2a26;
+}
+
+.feature-card {
+  border: 1px solid #e5e1d8;
+  border-radius: 12px;
+  padding: 18px;
+  background: #fff;
+}
+
+.feature-card-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  color: #2b2a26;
+}
+
+.feature-card-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #6b675e;
+}

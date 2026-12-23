@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Preview</title>
+  <style>
+    html, body { margin: 0; min-height: 100%; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    #root { min-height: 100vh; }
+    #__scaffold_error {
+      position: fixed; inset: 0; z-index: 2147483647;
+      background: rgba(15, 15, 18, 0.92); color: #f5f5f5;
+      display: flex; align-items: flex-start; justify-content: center;
+      padding: 32px 16px; overflow: auto; box-sizing: border-box;
+    }
+    #__scaffold_error[hidden] { display: none; }
+    #__scaffold_error .__scaffold_error_card {
+      width: min(880px, 100%); background: #1c1c22;
+      border: 1px solid #3a3a44; border-radius: 10px; padding: 20px 22px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    }
+    #__scaffold_error strong { display: block; font-size: 16px; margin-bottom: 12px; color: #ff7b72; }
+    #__scaffold_error pre {
+      margin: 0; white-space: pre-wrap; word-break: break-word;
+      font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #e6e6e6;
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "react": "https://esm.sh/react@18.3.1",
+      "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime",
+      "react-dom": "https://esm.sh/react-dom@18.3.1",
+      "react-dom/client": "https://esm.sh/react-dom@18.3.1/client"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="root"></div>
+  <div id="__scaffold_error" hidden>
+    <div class="__scaffold_error_card">
+      <strong>预览运行失败</strong>
+      <pre></pre>
+    </div>
+  </div>
+
+  <script>
+    window.__FILES__ = {"src/App.module.css":".page {\n  max-width: 960px;\n  margin: 0 auto;\n  padding: 56px 24px 72px;\n  min-height: 100vh;\n  box-sizing: border-box;\n}\n\n.header {\n  text-align: center;\n  margin-bottom: 36px;\n}\n\n.badge {\n  display: inline-block;\n  font-size: 12px;\n  letter-spacing: 0.08em;\n  text-transform: uppercase;\n  color: #8a6a3f;\n  background: #f2e8d8;\n  padding: 6px 12px;\n  border-radius: 999px;\n}\n\n.title {\n  margin: 16px 0 10px;\n  font-size: 34px;\n  color: #2b2a26;\n}\n\n.subtitle {\n  margin: 0;\n  color: #6b675e;\n  font-size: 15px;\n}\n\n.grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));\n  gap: 16px;\n}\n\n.counter {\n  margin-top: 36px;\n  display: flex;\n  align-items: center;\n  gap: 16px;\n  justify-content: center;\n  padding: 20px 16px;\n  border: 1px solid #e5e1d8;\n  border-radius: 12px;\n  background: #fff;\n  color: #6b675e;\n}\n\n.count {\n  font-size: 22px;\n  color: #2b2a26;\n}\n\n.button {\n  border: none;\n  border-radius: 8px;\n  padding: 10px 16px;\n  background: #2b2a26;\n  color: #fff;\n  font-size: 14px;\n  cursor: pointer;\n  transition: background 0.15s ease;\n}\n\n.button:hover {\n  background: #4a463c;\n}\n","src/App.tsx":"import { useState } from \"react\";\nimport { FeatureCard } from \"./components/index.ts\";\nimport styles from \"./App.module.css\";\nimport \"./styles.css\";\n\nexport default function App() {\n  const [count, setCount] = useState(0);\n\n  return (\n    \u003cmain className={styles.page}>\n      \u003cheader className={styles.header}>\n        \u003cspan className={styles.badge}>Scaffold Demo\u003c/span>\n        \u003ch1 className={styles.title}>运行时编译预览\u003c/h1>\n        \u003cp className={styles.subtitle}>\n          index.html 固定不变，Agent 只写 src 下的 TSX 与 CSS 业务代码。\n        \u003c/p>\n      \u003c/header>\n\n      \u003csection className={styles.grid}>\n        \u003cFeatureCard title=\"Importmap\" desc=\"react / react-dom 直接映射到 esm.sh，无需打包。\" />\n        \u003cFeatureCard title=\"Babel Standalone\" desc=\"浏览器内把 TSX 编译成 ES Module。\" />\n        \u003cFeatureCard title=\"Blob URL Loader\" desc=\"相对路径 import 递归编译并重写成 Blob URL。\" />\n      \u003c/section>\n\n      \u003csection className={styles.counter}>\n        \u003cspan>交互验证：点击次数\u003c/span>\n        \u003cstrong className={styles.count}>{count}\u003c/strong>\n        \u003cbutton className={styles.button} onClick={() => setCount((value) => value + 1)}>\n          点我 +1\n        \u003c/button>\n      \u003c/section>\n    \u003c/main>\n  );\n}\n","src/components/FeatureCard.tsx":"interface FeatureCardProps {\n  title: string;\n  desc: string;\n}\n\nexport function FeatureCard({ title, desc }: FeatureCardProps) {\n  return (\n    \u003carticle className=\"feature-card\">\n      \u003ch3 className=\"feature-card-title\">{title}\u003c/h3>\n      \u003cp className=\"feature-card-desc\">{desc}\u003c/p>\n    \u003c/article>\n  );\n}\n","src/components/index.ts":"export { FeatureCard } from \"./FeatureCard.tsx\";\n","src/main.tsx":"import { createRoot } from \"react-dom/client\";\nimport App from \"./App.tsx\";\n\nconst container = document.getElementById(\"root\");\nif (!container) throw new Error(\"#root not found\");\n\ncreateRoot(container).render(\u003cApp />);\n","src/styles.css":":root {\n  color-scheme: light;\n}\n\nbody {\n  margin: 0;\n  font-family: system-ui, -apple-system, \"Segoe UI\", sans-serif;\n  background: #faf8f3;\n  color: #2b2a26;\n}\n\n.feature-card {\n  border: 1px solid #e5e1d8;\n  border-radius: 12px;\n  padding: 18px;\n  background: #fff;\n}\n\n.feature-card-title {\n  margin: 0 0 8px;\n  font-size: 16px;\n  color: #2b2a26;\n}\n\n.feature-card-desc {\n  margin: 0;\n  font-size: 14px;\n  line-height: 1.6;\n  color: #6b675e;\n}\n"};
+    window.__ENTRY__ = "src/main.tsx";
+  </script>
+  <script src="./vendor/babel.min.js"></script>
+  <script>
+    (() => {
+      const files = window.__FILES__ || {};
+      const entry = window.__ENTRY__ || "src/main.tsx";
+      const overlay = document.getElementById("__scaffold_error");
+      const cache = new Map();
+      const loading = new Set();
+
+      const IMPORT_RE = /(?:from\s*|import\s*\(\s*|import\s+)(["'])(\.\.?\/[^"']+)\1/g;
+      const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
+      function reportError(error) {
+        const message = error && error.stack ? error.stack : String(error);
+        if (overlay) {
+          overlay.hidden = false;
+          const pre = overlay.querySelector("pre");
+          if (pre) pre.textContent = message;
+        }
+        try {
+          window.parent.postMessage({ source: "atoms-scaffold", type: "error", message }, "*");
+        } catch {}
+        console.error("[scaffold]", error);
+      }
+
+      window.addEventListener("error", (event) => {
+        reportError(event.error || event.message);
+      });
+      window.addEventListener("unhandledrejection", (event) => {
+        reportError(event.reason);
+      });
+
+      function normalizePath(path) {
+        const parts = [];
+        for (const part of String(path).replace(/\\/g, "/").split("/")) {
+          if (!part || part === ".") continue;
+          if (part === "..") {
+            if (!parts.length) throw new Error("路径越界：" + path);
+            parts.pop();
+            continue;
+          }
+          parts.push(part);
+        }
+        return parts.join("/");
+      }
+
+      function dirname(path) {
+        const index = path.lastIndexOf("/");
+        return index === -1 ? "" : path.slice(0, index);
+      }
+
+      function resolveModulePath(fromPath, specifier) {
+        const joined = (dirname(fromPath) ? dirname(fromPath) + "/" : "") + specifier;
+        const base = normalizePath(joined);
+        if (/\.css$/i.test(specifier)) {
+          if (hasOwn(files, base)) return base;
+          throw new Error(
+            "找不到样式文件 \"" + specifier + "\"（来自 " + fromPath + "）。可用文件：" + Object.keys(files).join(", ")
+          );
+        }
+        if (/\.(scss|less|sass|svg|png|jpe?g|gif|webp|avif)$/i.test(specifier)) {
+          throw new Error(
+            "不支持导入静态资源 \"" + specifier + "\"（来自 " + fromPath + "）。目前仅支持 .css 与 .module.css，其他资源请改用内联样式或内联 SVG。"
+          );
+        }
+        const candidates = [base, base + ".tsx", base + ".ts", base + "/index.tsx", base + "/index.ts"];
+        for (const candidate of candidates) {
+          if (hasOwn(files, candidate)) return candidate;
+        }
+        throw new Error(
+          "找不到模块 \"" + specifier + "\"（来自 " + fromPath + "）。可用文件：" + Object.keys(files).join(", ")
+        );
+      }
+
+      const CLASS_SELECTOR_RE = /(^|[^a-zA-Z0-9_-])\.(-?[_a-zA-Z][_a-zA-Z0-9-]*)(?![a-zA-Z0-9_-])/g;
+      const injectedStyles = new Set();
+
+      function hashText(text) {
+        let hash = 5381;
+        for (let index = 0; index < text.length; index++) {
+          hash = ((hash << 5) + hash + text.charCodeAt(index)) >>> 0;
+        }
+        return hash.toString(36);
+      }
+
+      function injectCss(path, css) {
+        if (injectedStyles.has(path)) return;
+        const style = document.createElement("style");
+        style.setAttribute("data-scaffold-css", path);
+        style.textContent = css;
+        document.head.appendChild(style);
+        injectedStyles.add(path);
+      }
+
+      function compileStylesheet(path) {
+        if (cache.has(path)) return cache.get(path);
+        let css = files[path];
+        let code;
+
+        if (path.endsWith(".module.css")) {
+          const suffix = "_" + hashText(path + "\n" + css);
+          const classMap = {};
+          css = css.replace(CLASS_SELECTOR_RE, (match, prefix, name) => {
+            const scoped = name + suffix;
+            classMap[name] = scoped;
+            return prefix + "." + scoped;
+          });
+          injectCss(path, css);
+          code = "export default " + JSON.stringify(classMap) + ";\n";
+        } else {
+          injectCss(path, css);
+          code = "export default " + JSON.stringify(css) + ";\n";
+        }
+
+        const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+        cache.set(path, url);
+        return url;
+      }
+
+      function compileTsx(source, path) {
+        if (!window.Babel) throw new Error("Babel Standalone 未加载");
+        return window.Babel.transform(source, {
+          filename: path,
+          sourceType: "module",
+          presets: [
+            ["react", { runtime: "automatic", development: false }],
+            ["typescript", { allExtensions: true, isTSX: true }]
+          ]
+        }).code;
+      }
+
+      async function compileModule(path) {
+        if (cache.has(path)) return cache.get(path);
+        if (loading.has(path)) {
+          throw new Error("检测到循环依赖：" + Array.from(loading).concat(path).join(" -> "));
+        }
+        if (!hasOwn(files, path)) {
+          throw new Error("模块不存在：" + path);
+        }
+        if (path.endsWith(".css")) {
+          return compileStylesheet(path);
+        }
+
+        loading.add(path);
+        try {
+          let code = compileTsx(files[path], path);
+          const specifiers = new Set();
+          code.replace(IMPORT_RE, (match, _quote, specifier) => {
+            specifiers.add(specifier);
+            return match;
+          });
+
+          const resolved = new Map();
+          for (const specifier of specifiers) {
+            const target = resolveModulePath(path, specifier);
+            resolved.set(specifier, await compileModule(target));
+          }
+
+          code = code.replace(IMPORT_RE, (match, quote, specifier) => {
+            const url = resolved.get(specifier);
+            if (!url) return match;
+            const prefix = match.slice(0, match.indexOf(quote));
+            return prefix + quote + url + quote;
+          });
+
+          const blob = new Blob([code], { type: "text/javascript" });
+          const url = URL.createObjectURL(blob);
+          cache.set(path, url);
+          return url;
+        } finally {
+          loading.delete(path);
+        }
+      }
+
+      (async () => {
+        const entryPath = normalizePath(entry);
+        const entryUrl = await compileModule(entryPath);
+        await import(entryUrl);
+        try {
+          window.parent.postMessage({ source: "atoms-scaffold", type: "ready" }, "*");
+        } catch {}
+      })().catch(reportError);
+    })();
+  </script>
+</body>
+</html>

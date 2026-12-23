@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Preview</title>
+  <style>
+    html, body { margin: 0; min-height: 100%; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    #root { min-height: 100vh; }
+    #__scaffold_error {
+      position: fixed; inset: 0; z-index: 2147483647;
+      background: rgba(15, 15, 18, 0.92); color: #f5f5f5;
+      display: flex; align-items: flex-start; justify-content: center;
+      padding: 32px 16px; overflow: auto; box-sizing: border-box;
+    }
+    #__scaffold_error[hidden] { display: none; }
+    #__scaffold_error .__scaffold_error_card {
+      width: min(880px, 100%); background: #1c1c22;
+      border: 1px solid #3a3a44; border-radius: 10px; padding: 20px 22px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    }
+    #__scaffold_error strong { display: block; font-size: 16px; margin-bottom: 12px; color: #ff7b72; }
+    #__scaffold_error pre {
+      margin: 0; white-space: pre-wrap; word-break: break-word;
+      font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #e6e6e6;
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "react": "https://esm.sh/react@18.3.1",
+      "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime",
+      "react-dom": "https://esm.sh/react-dom@18.3.1",
+      "react-dom/client": "https://esm.sh/react-dom@18.3.1/client"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="root"></div>
+  <div id="__scaffold_error" hidden>
+    <div class="__scaffold_error_card">
+      <strong>预览运行失败</strong>
+      <pre></pre>
+    </div>
+  </div>
+
+  <script>
+    window.__FILES__ = /*__FILES__*/{};
+    window.__ENTRY__ = /*__ENTRY__*/"src/main.tsx";
+  </script>
+  <script src="./vendor/babel.min.js"></script>
+  <script>
+    (() => {
+      const files = window.__FILES__ || {};
+      const entry = window.__ENTRY__ || "src/main.tsx";
+      const overlay = document.getElementById("__scaffold_error");
+      const cache = new Map();
+      const loading = new Set();
+
+      const IMPORT_RE = /(?:from\s*|import\s*\(\s*|import\s+)(["'])(\.\.?\/[^"']+)\1/g;
+      const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
+      function reportError(error) {
+        const message = error && error.stack ? error.stack : String(error);
+        if (overlay) {
+          overlay.hidden = false;
+          const pre = overlay.querySelector("pre");
+          if (pre) pre.textContent = message;
+        }
+        try {
+          window.parent.postMessage({ source: "atoms-scaffold", type: "error", message }, "*");
+        } catch {}
+        console.error("[scaffold]", error);
+      }
+
+      window.addEventListener("error", (event) => {
+        reportError(event.error || event.message);
+      });
+      window.addEventListener("unhandledrejection", (event) => {
+        reportError(event.reason);
+      });
+
+      function normalizePath(path) {
+        const parts = [];
+        for (const part of String(path).replace(/\\/g, "/").split("/")) {
+          if (!part || part === ".") continue;
+          if (part === "..") {
+            if (!parts.length) throw new Error("路径越界：" + path);
+            parts.pop();
+            continue;
+          }
+          parts.push(part);
+        }
+        return parts.join("/");
+      }
+
+      function dirname(path) {
+        const index = path.lastIndexOf("/");
+        return index === -1 ? "" : path.slice(0, index);
+      }
+
+      function resolveModulePath(fromPath, specifier) {
+        const joined = (dirname(fromPath) ? dirname(fromPath) + "/" : "") + specifier;
+        const base = normalizePath(joined);
+        if (/\.css$/i.test(specifier)) {
+          if (hasOwn(files, base)) return base;
+          throw new Error(
+            "找不到样式文件 \"" + specifier + "\"（来自 " + fromPath + "）。可用文件：" + Object.keys(files).join(", ")
+          );
+        }
+        if (/\.(scss|less|sass|svg|png|jpe?g|gif|webp|avif)$/i.test(specifier)) {
+          throw new Error(
+            "不支持导入静态资源 \"" + specifier + "\"（来自 " + fromPath + "）。目前仅支持 .css 与 .module.css，其他资源请改用内联样式或内联 SVG。"
+          );
+        }
+        const candidates = [base, base + ".tsx", base + ".ts", base + "/index.tsx", base + "/index.ts"];
+        for (const candidate of candidates) {
+          if (hasOwn(files, candidate)) return candidate;
+        }
+        throw new Error(
+          "找不到模块 \"" + specifier + "\"（来自 " + fromPath + "）。可用文件：" + Object.keys(files).join(", ")
+        );
+      }
+
+      const CLASS_SELECTOR_RE = /(^|[^a-zA-Z0-9_-])\.(-?[_a-zA-Z][_a-zA-Z0-9-]*)(?![a-zA-Z0-9_-])/g;
+      const injectedStyles = new Set();
+
+      function hashText(text) {
+        let hash = 5381;
+        for (let index = 0; index < text.length; index++) {
+          hash = ((hash << 5) + hash + text.charCodeAt(index)) >>> 0;
+        }
+        return hash.toString(36);
+      }
+
+      function injectCss(path, css) {
+        if (injectedStyles.has(path)) return;
+        const style = document.createElement("style");
+        style.setAttribute("data-scaffold-css", path);
+        style.textContent = css;
+        document.head.appendChild(style);
+        injectedStyles.add(path);
+      }
+
+      function compileStylesheet(path) {
+        if (cache.has(path)) return cache.get(path);
+        let css = files[path];
+        let code;
+
+        if (path.endsWith(".module.css")) {
+          const suffix = "_" + hashText(path + "\n" + css);
+          const classMap = {};
+          css = css.replace(CLASS_SELECTOR_RE, (match, prefix, name) => {
+            const scoped = name + suffix;
+            classMap[name] = scoped;
+            return prefix + "." + scoped;
+          });
+          injectCss(path, css);
+          code = "export default " + JSON.stringify(classMap) + ";\n";
+        } else {
+          injectCss(path, css);
+          code = "export default " + JSON.stringify(css) + ";\n";
+        }
+
+        const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+        cache.set(path, url);
+        return url;
+      }
+
+      function compileTsx(source, path) {
+        if (!window.Babel) throw new Error("Babel Standalone 未加载");
+        return window.Babel.transform(source, {
+          filename: path,
+          sourceType: "module",
+          presets: [
+            ["react", { runtime: "automatic", development: false }],
+            ["typescript", { allExtensions: true, isTSX: true }]
+          ]
+        }).code;
+      }
+
+      async function compileModule(path) {
+        if (cache.has(path)) return cache.get(path);
+        if (loading.has(path)) {
+          throw new Error("检测到循环依赖：" + Array.from(loading).concat(path).join(" -> "));
+        }
+        if (!hasOwn(files, path)) {
+          throw new Error("模块不存在：" + path);
+        }
+        if (path.endsWith(".css")) {
+          return compileStylesheet(path);
+        }
+
+        loading.add(path);
+        try {
+          let code = compileTsx(files[path], path);
+          const specifiers = new Set();
+          code.replace(IMPORT_RE, (match, _quote, specifier) => {
+            specifiers.add(specifier);
+            return match;
+          });
+
+          const resolved = new Map();
+          for (const specifier of specifiers) {
+            const target = resolveModulePath(path, specifier);
+            resolved.set(specifier, await compileModule(target));
+          }
+
+          code = code.replace(IMPORT_RE, (match, quote, specifier) => {
+            const url = resolved.get(specifier);
+            if (!url) return match;
+            const prefix = match.slice(0, match.indexOf(quote));
+            return prefix + quote + url + quote;
+          });
+
+          const blob = new Blob([code], { type: "text/javascript" });
+          const url = URL.createObjectURL(blob);
+          cache.set(path, url);
+          return url;
+        } finally {
+          loading.delete(path);
+        }
+      }
+
+      (async () => {
+        const entryPath = normalizePath(entry);
+        const entryUrl = await compileModule(entryPath);
+        await import(entryUrl);
+        try {
+          window.parent.postMessage({ source: "atoms-scaffold", type: "ready" }, "*");
+        } catch {}
+      })().catch(reportError);
+    })();
+  </script>
+</body>
+</html>
