@@ -14,11 +14,14 @@ Atoms 复刻 Demo：**深度赋能**（Atoms 平台团队）笔试项目——�
 
 ## 当前进度
 
-M1、M2、M3 已完成：真实 DeepSeek 生成、步骤流、契约校验、降级模板；版本历史面板、历史版本只读预览、切换当前版本/基于此版本继续生成分支（旧版本保留）；手动编辑代码草稿预览并保存为新版本。下一步 M4 发布与公开访问（见 [里程碑](./里程碑.md)）。
+M1–M5 全部完成：真实 DeepSeek 生成、步骤流、契约校验、降级模板；版本历史面板、历史版本只读预览、切换当前版本/基于此版本继续生成分支（旧版本保留）；手动编辑代码草稿预览并保存为新版本；发布 / 更新线上 / 下线与公开只读页 `/p/{slug}`；生产部署与 HTTPS。最终状态、演示路径与取舍以根目录 [README](../README.md) 为准。
 
 ```
 atom-demo/
-  app/                          # Next.js App Router：首页工作台 UI（home-workbench.tsx）
+  app/                          # Next.js App Router：首页与项目工作台、API 路由、预览与公开页
+  lib/                          # Agent 循环 / 驱动 / 事件投影 / 契约校验 / 部署渲染
+  prisma/                       # SQLite schema 与迁移
+  public/vendor/                # 自托管 React ESM（sandbox 预览用，带 CORS）
   docs/
     index.md                    # 本文档
     项目架构.md                  # 方案与架构细节
@@ -34,11 +37,11 @@ atom-demo/
 
 已完成并验证：
 
-- 首页工作台 UI：`pnpm typecheck`、`pnpm build` 通过；输入/发送/示例填充/底部面板交互已实测。
-- M1：提交需求创建项目与模板版本，跳转工作台；iframe 加载 `/preview/{versionId}` 可交互；左侧项目栏列出项目；`/preview` 与 `/project` 非法 id 返回 404。
-- `scaffold/index.html`：`__FILES__`/`__ENTRY__` 占位、Babel 编译、相对 import 递归转 Blob URL、`.tsx/.ts/.css/.module.css`、循环依赖检测、错误层 + `postMessage`（`error`/`ready`）。
-- headless Chromium 实测：多文件渲染、barrel 重导出、`import type` 擦除、CSS Modules 与普通 CSS 生效、按钮计数交互、缺失模块错误层、无 console 错误。
-- `dev.mjs`：改 `example/src/**` 触发防抖重建 + SSE 刷新；端口占用自动 SIGKILL 后启动。
+- 首页工作台与项目工作台：`pnpm typecheck`、`pnpm build` 通过；对话/步骤/文件树/预览/版本/发布交互已实测。
+- 生成链路：DeepSeek 增量文件工具、流式思考与正文、契约校验、重试与模板降级、取消与超时归档、思考过长保护；生成中实时文件快照。
+- 版本与发布：不可变版本、历史预览、切换当前版本、分支生成、手动编辑草稿保存；发布 / 更新线上 / 下线与 `/p/{slug}` 公开页。
+- `scaffold/index.html`：`__FILES__`/`__ENTRY__` 占位、Babel 编译、相对 import 递归转 Blob URL、`.tsx/.ts/.css/.module.css`、循环依赖检测、错误层 + `postMessage`（`error`/`ready`）；React 与 Babel 均自托管，`sandbox` iframe 下可用。
+- `dev.mjs`：改 `example/src/**` 触发防抖重建 + SSE 刷新；端口占用自动 SIGKILL 后启动（仅本地开发工具）。
 
 ## 本地预览
 
@@ -54,9 +57,9 @@ node dev.mjs        # http://127.0.0.1:4173/preview.html（改 example/src 自�
 - 端口 `node dev.mjs [port]` 或 `PORT` 覆盖；
 - 手工重建：`node build-preview.mjs [exampleRoot] [outputFile]`，可直接双击生成的 `scaffold/preview.html` 打开。
 
-## 后续步骤
+## 后续扩展
 
-见 [里程碑](./里程碑.md)：M1 项目/版本/预览闭环 → M2 接入 Agent 生成 → M3 对话迭代与版本控制 → M4 发布与公开访问 → M5 部署上线与收尾。
+见 README「继续投入时间的扩展与优先级」与 [里程碑](./里程碑.md)（M1–M5 均已交付）。
 
 ## 参考资料
 

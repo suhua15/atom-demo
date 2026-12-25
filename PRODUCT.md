@@ -31,7 +31,7 @@ Next.js App Router + TypeScript + Prisma + SQLite（沿用 `docs/项目架构.md
 - P0：生成项目、活动步骤落库、版本保存与预览、对话迭代、Publish/Update/Unpublish、SQLite 持久化。
 - P1：版本控制（不可变版本、父版本分支、历史版本预览与发布）。
 - 约束：单用户无隔离；2 核 2G 部署环境；模型不可用时降级模板。
-- 当前阶段：仅首页工作台 UI（本文件描述整体产品，视觉见 DESIGN.md）。
+- 当前阶段：M1–M5 已完成并部署上线，核心链路（首页 → 工作台 → 版本 → 发布 → 公开页）可用；无登录、单用户（本文件描述整体产品，视觉见 DESIGN.md，交付状态见 README.md）。
 
 ## Brand Commitments
 
@@ -39,7 +39,7 @@ Next.js App Router + TypeScript + Prisma + SQLite（沿用 `docs/项目架构.md
 
 ## Evidence on Hand
 
-无真实用户/数据素材；生成能力尚未接入，界面交互均为本地状态。
+无真实用户/数据素材；在线 Demo 可用（链接见笔试提交文档）；验证以手工端到端为主，暂无自动化测试与 CI。
 
 ## Product Principles
 
