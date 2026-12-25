@@ -1352,3 +1352,207 @@ button.treeRow:hover {
   border-radius: 50%;
   background: #1f7a4d;
 }
+
+.versionDiffAction {
+  flex-shrink: 0;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.versionDiffAction:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+.diffEmptyFiles {
+  margin: 12px 8px;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.diffFileRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12px;
+  text-align: left;
+}
+
+.diffFileRow:hover {
+  background: var(--surface-muted);
+  color: var(--ink);
+}
+
+.diffFileRowActive {
+  background: var(--surface-muted);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.diffFileStatus {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 18px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.diffStatusAdded {
+  background: #e8f5ee;
+  color: #1f7a4d;
+}
+
+.diffStatusRemoved {
+  background: #fdf2f0;
+  color: #b42318;
+}
+
+.diffStatusModified {
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+}
+
+.diffFilePath {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diffFileStats {
+  flex-shrink: 0;
+  display: inline-flex;
+  gap: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.diffStatAdd {
+  color: #1f7a4d;
+}
+
+.diffStatDel {
+  color: #b42318;
+}
+
+.diffSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.diffPane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+
+.diffFileHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.diffFilePathFull {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--ink);
+}
+
+.diffScroll {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 0 16px;
+}
+
+.diffHunk {
+  margin-top: 8px;
+}
+
+.diffHunkHeader {
+  padding: 3px 14px;
+  background: var(--surface-muted);
+  color: var(--ink-faint);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.diffLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.diffLineAdd {
+  background: #edf7f1;
+}
+
+.diffLineDel {
+  background: #fdf2f0;
+}
+
+.diffLineContext {
+  background: transparent;
+}
+
+.diffSign {
+  flex-shrink: 0;
+  width: 10px;
+  color: var(--ink-faint);
+  user-select: none;
+}
+
+.diffLineAdd .diffSign {
+  color: #1f7a4d;
+}
+
+.diffLineDel .diffSign {
+  color: #b42318;
+}
+
+.diffLineNo {
+  flex-shrink: 0;
+  width: 34px;
+  color: var(--ink-faint);
+  text-align: right;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.diffLineText {
+  min-width: 0;
+  white-space: pre;
+  color: var(--ink);
+}

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getLiveSteps, turnKey } from "@/lib/agent/live";
 import { deriveTurnOutcome, projectBubbles, projectTurnSteps, type ProjectedEventRow } from "@/lib/agent/projection";
+import { diffFileMaps } from "@/lib/version-diff";
 import { ProjectWorkbench } from "./project-workbench";
 
 function parseFiles(filesJson: string): Record<string, string> {
@@ -22,10 +23,10 @@ export default async function ProjectPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ version?: string }>;
+  searchParams: Promise<{ version?: string; diff?: string }>;
 }) {
   const { id } = await params;
-  const { version: requestedVersionId } = await searchParams;
+  const { version: requestedVersionId, diff: diffParam } = await searchParams;
 
   const project = await prisma.project.findUnique({
     where: { id },
@@ -41,6 +42,17 @@ export default async function ProjectPage({
     : null;
   const viewedVersion = requestedVersion ?? currentVersion;
   const files = viewedVersion ? parseFiles(viewedVersion.filesJson) : {};
+  const parentVersion =
+    viewedVersion?.parentVersionId
+      ? project.versions.find((item) => item.id === viewedVersion.parentVersionId) ?? null
+      : null;
+  const diff =
+    diffParam === "1" && viewedVersion
+      ? {
+          baseSeq: parentVersion?.seq ?? null,
+          files: diffFileMaps(parentVersion ? parseFiles(parentVersion.filesJson) : {}, files),
+        }
+      : null;
 
   const eventRows = await prisma.runEvent.findMany({
     where: { projectId: id },
@@ -108,6 +120,7 @@ export default async function ProjectPage({
         createdAt: item.createdAt.toISOString(),
       }))}
       files={files}
+      diff={diff}
       deployment={deployment}
       run={run}
       turns={turnViews}

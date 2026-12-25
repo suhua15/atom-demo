@@ -20,6 +20,7 @@ import {
   FolderClosed,
   FolderOpen,
   Copy,
+  GitCompare,
   Globe,
   Rocket,
   LoaderCircle,
@@ -32,6 +33,7 @@ import {
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { normalizeSteps, type RunStep } from "@/lib/agent/steps";
+import type { FileDiff } from "@/lib/version-diff";
 import styles from "./project-workbench.module.css";
 
 hljs.registerLanguage("typescript", typescript);
@@ -281,6 +283,11 @@ interface DeploymentView {
   liveSeq: number | null;
 }
 
+interface VersionDiffView {
+  baseSeq: number | null;
+  files: FileDiff[];
+}
+
 interface Props {
   project: { id: string; name: string };
   version: { id: string; seq: number; name: string } | null;
@@ -288,6 +295,7 @@ interface Props {
   viewingHistorical: boolean;
   versions: VersionSummary[];
   files: Record<string, string>;
+  diff: VersionDiffView | null;
   deployment: DeploymentView | null;
   run: RunView | null;
   turns: TurnView[];
@@ -406,6 +414,103 @@ function FileTree({
   );
 }
 
+const DIFF_STATUS_LABEL: Record<FileDiff["status"], string> = {
+  added: "新增",
+  removed: "删除",
+  modified: "修改",
+};
+
+function diffStatusClass(status: FileDiff["status"]): string {
+  if (status === "added") return styles.diffStatusAdded;
+  if (status === "removed") return styles.diffStatusRemoved;
+  return styles.diffStatusModified;
+}
+
+function DiffViewer({
+  diff,
+  targetSeq,
+  selectedPath,
+  onExit,
+}: {
+  diff: VersionDiffView;
+  targetSeq: number | null;
+  selectedPath: string | null;
+  onExit: () => void;
+}) {
+  const file = diff.files.find((item) => item.path === selectedPath) ?? diff.files[0] ?? null;
+  const additions = diff.files.reduce((sum, item) => sum + item.additions, 0);
+  const deletions = diff.files.reduce((sum, item) => sum + item.deletions, 0);
+
+  return (
+    <>
+      <div className={styles.previewBar}>
+        <span className={styles.previewTitle}>
+          <GitCompare size={14} strokeWidth={1.8} aria-hidden="true" />
+          变更对比 · {diff.baseSeq != null ? `v${diff.baseSeq}` : "初始"} → v{targetSeq ?? "-"}
+        </span>
+        <div className={styles.editActions}>
+          <span className={styles.diffSummary}>
+            {diff.files.length} 个文件
+            {additions > 0 && <span className={styles.diffStatAdd}>+{additions}</span>}
+            {deletions > 0 && <span className={styles.diffStatDel}>−{deletions}</span>}
+          </span>
+          <button type="button" className={styles.backToPreview} onClick={onExit}>
+            退出对比
+          </button>
+        </div>
+      </div>
+      {!file ? (
+        <div className={styles.emptyPreview}>
+          <p>与父版本没有文件差异。</p>
+        </div>
+      ) : (
+        <div className={styles.diffPane}>
+          <div className={styles.diffFileHead}>
+            <span className={styles.diffFilePathFull} title={file.path}>
+              {file.path}
+            </span>
+            <span className={`${styles.diffFileStatus} ${diffStatusClass(file.status)}`}>
+              {DIFF_STATUS_LABEL[file.status]}
+            </span>
+            <span className={styles.diffFileStats}>
+              {file.additions > 0 && <span className={styles.diffStatAdd}>+{file.additions}</span>}
+              {file.deletions > 0 && <span className={styles.diffStatDel}>−{file.deletions}</span>}
+            </span>
+          </div>
+          <div className={styles.diffScroll}>
+            {file.hunks.map((hunk, hunkIndex) => (
+              <div key={hunkIndex} className={styles.diffHunk}>
+                <div className={styles.diffHunkHeader}>
+                  @@ -{hunk.oldStart} +{hunk.newStart} @@
+                </div>
+                {hunk.lines.map((line, lineIndex) => (
+                  <div
+                    key={lineIndex}
+                    className={`${styles.diffLine} ${
+                      line.kind === "add"
+                        ? styles.diffLineAdd
+                        : line.kind === "del"
+                          ? styles.diffLineDel
+                          : styles.diffLineContext
+                    }`}
+                  >
+                    <span className={styles.diffSign} aria-hidden="true">
+                      {line.kind === "add" ? "+" : line.kind === "del" ? "−" : " "}
+                    </span>
+                    <span className={styles.diffLineNo}>{line.oldLine ?? ""}</span>
+                    <span className={styles.diffLineNo}>{line.newLine ?? ""}</span>
+                    <code className={styles.diffLineText}>{line.text || " "}</code>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function ProjectWorkbench({
   project,
   version,
@@ -413,6 +518,7 @@ export function ProjectWorkbench({
   viewingHistorical,
   versions,
   files,
+  diff,
   deployment,
   run: initialRun,
   turns,
@@ -423,6 +529,7 @@ export function ProjectWorkbench({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
+  const [selectedDiffFile, setSelectedDiffFile] = useState<string | null>(null);
   const [run, setRun] = useState<RunView | null>(initialRun);
   const [draftFiles, setDraftFiles] = useState<Record<string, string> | null>(null);
   const [editing, setEditing] = useState(false);
@@ -574,6 +681,14 @@ export function ProjectWorkbench({
     setDraftErrors([]);
   }
 
+  function exitDiff() {
+    if (viewingHistorical && version) {
+      router.push(`/project/${project.id}?version=${version.id}`);
+    } else {
+      router.push(`/project/${project.id}`);
+    }
+  }
+
   async function previewDraft() {
     if (!draftFiles) return;
     setDraftErrors([]);
@@ -656,6 +771,10 @@ export function ProjectWorkbench({
   useEffect(() => {
     setSelectedFile(null);
   }, [version?.id]);
+
+  useEffect(() => {
+    setSelectedDiffFile(diff && diff.files.length > 0 ? diff.files[0].path : null);
+  }, [diff]);
 
   useEffect(() => {
     if (selectedFile && displayFiles[selectedFile] === undefined) setSelectedFile(null);
@@ -827,6 +946,16 @@ export function ProjectWorkbench({
                             {parent ? `基于 v${parent.seq} · ` : ""}
                             {new Date(item.createdAt).toLocaleString("zh-CN", { hour12: false })}
                           </span>
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.versionDiffAction}
+                          onClick={() => {
+                            setVersionPanelOpen(false);
+                            router.push(`/project/${project.id}?version=${item.id}&diff=1`);
+                          }}
+                        >
+                          变更
                         </button>
                         {!isLiveVersion && (
                           <button
@@ -1103,26 +1232,65 @@ export function ProjectWorkbench({
 
         <aside className={styles.filesPane} aria-label="文件">
           <div className={styles.filesHead}>
-            <span>文件</span>
-            {isRunning && liveFiles && <span className={styles.filesLive}>实时</span>}
-            <span className={styles.filesCount}>{filePaths.length}</span>
+            <span>{diff ? "变更文件" : "文件"}</span>
+            {isRunning && liveFiles && !diff && <span className={styles.filesLive}>实时</span>}
+            <span className={styles.filesCount}>{diff ? diff.files.length : filePaths.length}</span>
           </div>
           <div className={styles.filesScroll}>
-            <FileTree
-              paths={filePaths}
-              selectedPath={selectedFile}
-              onSelect={(path) => {
-                setSelectedFile(path);
-                setPreviewingDraft(false);
-                setEditing(false);
-                setDraftErrors([]);
-              }}
-            />
+            {diff ? (
+              diff.files.length === 0 ? (
+                <p className={styles.diffEmptyFiles}>无文件变更</p>
+              ) : (
+                diff.files.map((file) => {
+                  const active = selectedDiffFile === file.path;
+                  return (
+                    <button
+                      key={file.path}
+                      type="button"
+                      className={`${styles.diffFileRow} ${active ? styles.diffFileRowActive : ""}`}
+                      aria-pressed={active}
+                      title={file.path}
+                      onClick={() => setSelectedDiffFile(file.path)}
+                    >
+                      <span className={`${styles.diffFileStatus} ${diffStatusClass(file.status)}`}>
+                        {DIFF_STATUS_LABEL[file.status]}
+                      </span>
+                      <span className={styles.diffFilePath}>{file.path.replace(/^src\//, "")}</span>
+                      <span className={styles.diffFileStats}>
+                        {file.additions > 0 && <span className={styles.diffStatAdd}>+{file.additions}</span>}
+                        {file.deletions > 0 && <span className={styles.diffStatDel}>−{file.deletions}</span>}
+                      </span>
+                    </button>
+                  );
+                })
+              )
+            ) : (
+              <FileTree
+                paths={filePaths}
+                selectedPath={selectedFile}
+                onSelect={(path) => {
+                  setSelectedFile(path);
+                  setPreviewingDraft(false);
+                  setEditing(false);
+                  setDraftErrors([]);
+                }}
+              />
+            )}
           </div>
         </aside>
 
-        <section className={styles.previewPane} aria-label={selectedFile ? "文件详情" : "预览"}>
-          {previewingDraft && draftHtml ? (
+        <section
+          className={styles.previewPane}
+          aria-label={diff ? "版本变更对比" : selectedFile ? "文件详情" : "预览"}
+        >
+          {diff ? (
+            <DiffViewer
+              diff={diff}
+              targetSeq={version?.seq ?? null}
+              selectedPath={selectedDiffFile}
+              onExit={exitDiff}
+            />
+          ) : previewingDraft && draftHtml ? (
             <>
               <div className={styles.previewBar}>
                 <span className={styles.previewTitle}>预览 · 未保存的修改</span>

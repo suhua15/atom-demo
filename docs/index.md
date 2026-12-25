@@ -39,7 +39,7 @@ atom-demo/
 
 - 首页工作台与项目工作台：`pnpm typecheck`、`pnpm build` 通过；对话/步骤/文件树/预览/版本/发布交互已实测。
 - 生成链路：DeepSeek 增量文件工具、流式思考与正文、契约校验、重试与模板降级、取消与超时归档、思考过长保护；生成中实时文件快照。
-- 版本与发布：不可变版本、历史预览、切换当前版本、分支生成、手动编辑草稿保存；发布 / 更新线上 / 下线与 `/p/{slug}` 公开页。
+- 版本与发布：不可变版本、历史预览、切换当前版本、分支生成、手动编辑草稿保存、相对父版本的 diff 对比（`lib/version-diff.ts`）；发布 / 更新线上 / 下线与 `/p/{slug}` 公开页。
 - `scaffold/index.html`：`__FILES__`/`__ENTRY__` 占位、Babel 编译、相对 import 递归转 Blob URL、`.tsx/.ts/.css/.module.css`、循环依赖检测、错误层 + `postMessage`（`error`/`ready`）；React 与 Babel 均自托管，`sandbox` iframe 下可用。
 - `dev.mjs`：改 `example/src/**` 触发防抖重建 + SSE 刷新；端口占用自动 SIGKILL 后启动（仅本地开发工具）。
 
